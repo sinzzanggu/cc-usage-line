@@ -1,0 +1,31 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "cc-usage-line"
+version = "0.1.0"
+description = "Show Claude Code 5-hour and weekly limit usage in the status line. No network, no credentials."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.9"
+dependencies = []
+keywords = ["claude", "claude-code", "statusline", "usage"]
+classifiers = [
+  "Environment :: Console",
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: MIT License",
+]
+
+[project.urls]
+Repository = "https://github.com/sinzzanggu/cc-usage-line"
+
+[project.scripts]
+cc-usage-line = "cc_usage_line.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/cc_usage_line"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
