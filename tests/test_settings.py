@@ -144,3 +144,37 @@ def test_buddy_wrap_restore_removes_refresh(tmp_path):
     assert read(p)["statusLine"]["refreshInterval"] == 1
     uninstall(p)
     assert read(p)["statusLine"] == original
+
+
+def test_hooks_install_keeps_user_hooks_and_uninstall_strips_ours(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}))
+    install(p, flags=["--buddy"], hooks=True, exe=EXE)
+    hooks = read(p)["hooks"]
+    assert set(hooks) == {"Notification", "PreToolUse", "UserPromptSubmit", "Stop"}
+    cmds = [h["command"] for gs in hooks.values() for g in gs for h in g["hooks"]]
+    assert "echo mine" in cmds
+    assert sum(" hook " in c for c in cmds) == 5
+    assert any(g.get("matcher") == "permission_prompt" for g in hooks["Notification"])
+
+    install(p, flags=["--buddy"], hooks=True, exe=EXE)  # 두 번 해도 중복 안 됨
+    cmds = [h["command"] for gs in read(p)["hooks"].values() for g in gs for h in g["hooks"]]
+    assert sum(" hook " in c for c in cmds) == 5
+
+    uninstall(p)
+    assert read(p)["hooks"] == {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}
+
+
+def test_reinstall_without_hooks_removes_them(tmp_path):
+    p = tmp_path / "settings.json"
+    install(p, flags=["--buddy"], hooks=True, exe=EXE)
+    install(p, flags=["--buddy"], exe=EXE)
+    assert "hooks" not in read(p)
+
+
+def test_uninstall_removes_state_file(tmp_path):
+    p = tmp_path / "settings.json"
+    install(p, exe=EXE)
+    (tmp_path / "cc-usage-line-state.json").write_text("{}")
+    uninstall(p)
+    assert not (tmp_path / "cc-usage-line-state.json").exists()

@@ -26,8 +26,8 @@ uvx cc-usage-line demo --lang ko
 
 ```bash
 uv tool install cc-usage-line
-cc-usage-line install --buddy --resets --lang ko   # 할아버지와 함께
-cc-usage-line install --resets --pace              # 한 줄로 간단하게
+cc-usage-line install --buddy --resets --lang ko --hooks   # 할아버지와 함께 (추천)
+cc-usage-line install --resets --pace                      # 한 줄로 간단하게
 ```
 
 <details>
@@ -41,7 +41,7 @@ uv tool install git+https://github.com/sinzzanggu/cc-usage-line
 이미 다른 상태줄을 쓰고 있다면 `--wrap`을 붙이세요. 기존 상태줄 출력 뒤에 사용량이 붙습니다.
 
 ```bash
-cc-usage-line install --wrap --buddy --resets --lang ko
+cc-usage-line install --wrap --buddy --resets --lang ko --hooks
 ```
 
 `install`이 하는 일:
@@ -52,6 +52,7 @@ cc-usage-line install --wrap --buddy --resets --lang ko
 - 다른 statusLine이 이미 있으면 멈추고 `--wrap` 또는 `--force` 중 하나를 고르게 합니다.
 - JSON이 깨져 있으면 아무것도 쓰지 않습니다.
 - 옵션을 바꾸고 싶으면 `install`을 다시 실행하면 됩니다. 감싸고 있던 명령은 유지됩니다.
+- `--hooks`를 붙이면 Claude Code hook 항목을 추가합니다 (아래 "할아버지가 아는 것" 참고). 기존 hook은 건드리지 않고, `uninstall`하면 우리 것만 뺍니다.
 
 `CLAUDE_CONFIG_DIR` 환경변수가 설정되어 있으면 그 경로를 사용합니다.
 
@@ -66,8 +67,29 @@ cc-usage-line install --wrap --buddy --resets --lang ko
 | 위험 (예상 110% 이상) | 게이지 옆에서 지팡이를 휘두르며 "이 속도면 리셋보다 1시간 10분 먼저 바닥나!" |
 | 소진 (99% 이상) | 게이지 옆에 주저앉아 꾸벅꾸벅, "다 썼구먼… 리셋은 42분 뒤" |
 | 대기 (데이터 없음) | 드르렁… zzZ |
+| 허락 대기 (`--hooks`) | 지팡이를 번쩍이며 "이놈아! 허락 기다리고 있잖아!" |
+| 응답 끝남 (`--hooks`) | 서성이며 "다 끝났구먼, 뭐 하고 있나" |
 
-- 바닥나는 시점은 지금까지의 평균 속도(사용률 ÷ 지난 시간)로 계산하고, **리셋보다 얼마나 먼저** 바닥나는지로 말합니다. 예상치가 100%를 조금 넘는 정도(110% 미만)는 오차 범위로 보고 "위험"이 아닌 "주의"로 다룹니다.
+### 할아버지가 아는 것
+
+기분 멘트 사이사이에 잔소리가 끼어듭니다.
+
+| 잔소리 | 언제 | 어디서 아나 |
+|---|---|---|
+| "대화가 길구먼, `/compact` 한번 하게" | 컨텍스트 80% 이상 (95%부터는 더 크게) | Claude Code가 상태줄에 넘겨주는 `context_window` |
+| "두 시간째구먼, 물이라도 마시게" | 세션 2시간 이상 (4시간부터는 밥 먹었냐고) | 같은 입력의 `cost.total_duration_ms` |
+| "이놈아! 허락 기다리고 있잖아!" | 권한 프롬프트가 6초 넘게 떠 있을 때 | `--hooks`로 등록한 `Notification` hook |
+| "다 끝났구먼, 뭐 하고 있나" | 응답이 끝나고 한참 가만히 있을 때 | 같은 hook의 `idle_prompt` |
+
+4번째 줄에는 컨텍스트 미니 게이지 `ctx ▰▰▰▱▱▱ 48%`가 붙습니다.
+
+### 바닥나는 시점은 어떻게 계산하나
+
+- 기본은 창이 시작된 뒤 지금까지의 **평균 속도**(사용률 ÷ 지난 시간)입니다.
+- 버디 모드는 상태줄이 그려질 때마다 사용률을 로컬 파일(`~/.claude/cc-usage-line-state.json`)에 기록하고, **최근 30분의 속도**가 모이면 그걸 우선 씁니다. 오전에 쉬다가 오후에 몰아 쓰는 경우를 잡기 위해서입니다.
+- 파일에 저장되는 것은 시각·사용률 숫자와 세션 ID뿐이고, `uninstall`하면 지웁니다. 네트워크로 나가는 것은 없습니다.
+
+- 바닥나는 시점은 **리셋보다 얼마나 먼저**인지로 말합니다. 예상치가 100%를 조금 넘는 정도(110% 미만)는 오차 범위로 보고 "위험"이 아닌 "주의"로 다룹니다.
 - 버디 모드에서는 **막대 색도 할아버지와 같은 기준(쓰는 속도)**을 따릅니다. 30%만 썼어도 속도가 빠르면 노랗게 됩니다. 숫자는 실제 사용률 그대로입니다.
 - 상태줄을 **4줄** 차지하고, **트루컬러**를 지원하는 터미널이 필요합니다 (Windows Terminal, iTerm2, 대부분의 최신 터미널).
 - `install --buddy`는 `refreshInterval: 1`을 함께 넣어 매초 다시 그립니다. 실행 한 번에 수십 ms라 부담은 거의 없습니다.
@@ -106,6 +128,7 @@ cc-usage-line은 **Claude Code가 상태줄 스크립트에 stdin으로 넘겨�
 | `--pace` | 지금 속도를 유지했을 때 창이 끝날 때의 예상 사용률. 🟢 80% 미만, 🟡 100% 미만, 🔴 한도 초과 예상 |
 | `--buddy` | 도트 할아버지 모드 (위 참고) |
 | `--lang ko\|en` | 버디 멘트 언어 |
+| `install --hooks` | 권한 대기·응답 완료를 알 수 있게 Claude Code hook 등록 |
 | `--wrap CMD` | `CMD`를 같은 입력으로 실행하고, 그 출력 뒤에 사용량을 붙임 |
 | `--no-color` | 색상 끄기 |
 
@@ -151,7 +174,7 @@ uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o do
 
 1. PyPI → Publishing → *Add a new pending publisher*: 프로젝트 `cc-usage-line`, 저장소 `sinzzanggu/cc-usage-line`, 워크플로 `publish.yml`, 환경 `pypi`
 2. GitHub 저장소 Settings → Environments → `pypi` 생성
-3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.3.1 && git push origin v0.3.1`
+3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.4.0 && git push origin v0.4.0`
 
 ## License
 

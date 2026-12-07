@@ -17,20 +17,22 @@ from cc_usage_line.buddy import DIM, GREEN, RED, YELLOW, Gauge, render_buddy, ti
 
 # 미리보기에선 멘트에 들어갈 값을 고정해서 보여준다
 INFO = {
-    "worry": {"proj": "92"},
-    "panic": {"gap": "1시간 10분"},
+    "worry": {"proj": "92", "ctx": "84"},
+    "panic": {"gap": "1시간 10분", "ctx": "97"},
     "empty": {"reset": "42분 뒤"},
 }
 
 CW, CH = 9, 18
 BG = (30, 30, 46)
 
+# (기분, 게이지, 5h를 치는지, 잔소리, ctx%)
 SCENES = [
-    ("calm", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True),
-    ("worry", (Gauge("5h", 55, YELLOW, "2h10m"), Gauge("7d", 48, GREEN, "Fri 03:01")), True),
-    ("panic", (Gauge("5h", 41, GREEN, "3h50m"), Gauge("7d", 81, RED, "Wed 09:00")), False),
-    ("empty", (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 63, YELLOW, "Wed 09:00")), True),
-    ("sleep", (Gauge("5h", None, DIM), Gauge("7d", None, DIM)), True),
+    ("calm", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
+    ("worry", (Gauge("5h", 55, YELLOW, "2h10m"), Gauge("7d", 48, GREEN, "Fri 03:01")), True, ("ctx_high",), 84),
+    ("panic", (Gauge("5h", 41, GREEN, "3h50m"), Gauge("7d", 81, RED, "Wed 09:00")), False, ("ctx_full",), 97),
+    ("waiting", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
+    ("empty", (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 63, YELLOW, "Wed 09:00")), True, ("rest_4h",), 60),
+    ("sleep", (Gauge("5h", None, DIM), Gauge("7d", None, DIM)), True, (), None),
 ]
 
 
@@ -52,6 +54,10 @@ def draw(cv, font):
                 d.rectangle([X, Y + 3, X + CW - 1, Y + CH - 4], fill=c.fg)
             elif c.ch == "░":
                 d.rectangle([X, Y + 3, X + CW - 1, Y + CH - 4], fill=c.fg)
+            elif c.ch == "▰":
+                d.rectangle([X + 1, Y + 5, X + CW - 1, Y + CH - 6], fill=c.fg)
+            elif c.ch == "▱":
+                d.rectangle([X + 1, Y + 5, X + CW - 1, Y + CH - 6], outline=c.fg)
             elif c.ch.strip():
                 d.text((X, Y + 1), c.ch, fill=c.fg, font=font)
     return img
@@ -69,10 +75,11 @@ def main():
     font = ImageFont.truetype(a.font, 15, index=a.font_index)
 
     x_max, _ = layout(a.width)
-    longest = max(len(timeline(m, x_max, hi)) for m, _, hi in SCENES)
+    longest = max(len(timeline(m, x_max, hi)) for m, _, hi, _, _ in SCENES)
     frames = []
     for t in range(longest):
-        panels = [draw(render_buddy(g, m, hi, t, a.width, a.lang, INFO.get(m, {})), font) for m, g, hi in SCENES]
+        panels = [draw(render_buddy(g, m, hi, t, a.width, a.lang, INFO.get(m, {}), None, ex, ctx), font)
+                  for m, g, hi, ex, ctx in SCENES]
         gap = 10
         img = Image.new("RGB", (panels[0].width + 20, sum(p.height for p in panels) + gap * (len(panels) + 1)), (20, 20, 30))
         y = gap

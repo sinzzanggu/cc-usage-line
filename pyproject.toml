@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cc-usage-line"
-version = "0.3.1"
+version = "0.4.0"
 description = "A grumpy pixel grandpa in your Claude Code status line who pokes your 5h/weekly usage gauges. No network, no credentials."
 readme = "README.md"
 license = "MIT"

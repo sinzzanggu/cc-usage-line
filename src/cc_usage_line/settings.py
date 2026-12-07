@@ -126,36 +126,101 @@ def _save(path: Path, data: dict, msg: str) -> str:
     return msg + (f"\n백업: {backup}" if backup else "")
 
 
+# ── hooks: 할아버지가 '허락 기다리는 중' / '다 끝남'을 알 수 있게 ─────────────
+# (이벤트, matcher, 우리 hook 동작)
+HOOK_SPEC = (
+    ("Notification", "permission_prompt", "waiting"),
+    ("Notification", "idle_prompt", "idle"),
+    ("PreToolUse", None, "clear"),
+    ("UserPromptSubmit", None, "clear"),
+    ("Stop", None, "clear"),
+)
+HOOK_TIMEOUT = 5
+
+
+def _is_our_hook(h: object) -> bool:
+    return isinstance(h, dict) and is_ours(h.get("command")) and " hook " in f" {h.get('command', '')} "
+
+
+def _strip_our_hooks(hooks: dict) -> dict:
+    """우리 hook 항목만 걷어낸다. 다른 사람의 hook은 그대로."""
+    out = {}
+    for event, groups in hooks.items():
+        if not isinstance(groups, list):
+            out[event] = groups
+            continue
+        kept = []
+        for g in groups:
+            if not isinstance(g, dict):
+                kept.append(g)
+                continue
+            inner = [h for h in (g.get("hooks") or []) if not _is_our_hook(h)]
+            if inner or not g.get("hooks"):
+                g2 = dict(g)
+                g2["hooks"] = inner
+                kept.append(g2)
+        if kept:
+            out[event] = kept
+    return out
+
+
+def _add_our_hooks(hooks: dict, exe: str) -> dict:
+    hooks = _strip_our_hooks(hooks)
+    for event, matcher, action in HOOK_SPEC:
+        entry = {"type": "command", "command": f"{shlex.quote(exe)} hook {action}", "timeout": HOOK_TIMEOUT}
+        group = {"hooks": [entry]}
+        if matcher:
+            group["matcher"] = matcher
+        hooks.setdefault(event, []).append(group)
+    return hooks
+
+
 def install(
     path: Optional[Path] = None,
     flags: Sequence[str] = (),
     force: bool = False,
     wrap: bool = False,
     exe: Optional[str] = None,
+    hooks: bool = False,
 ) -> str:
     path = path or settings_path()
     data = _load(path)
+    exe_path = exe or executable()
+    hook_msg = ""
+    if hooks:
+        if not isinstance(data.get("hooks", {}), dict):
+            raise SettingsError(f"{path} 의 hooks 가 객체가 아니라서 수정하지 않았습니다.")
+        data["hooks"] = _add_our_hooks(dict(data.get("hooks") or {}), exe_path)
+        hook_msg = "\nhooks 등록: 권한 허락을 기다리거나 응답이 끝나면 할아버지가 알려줍니다."
+    elif isinstance(data.get("hooks"), dict) and any(
+        _is_our_hook(h) for gs in data["hooks"].values() if isinstance(gs, list)
+        for g in gs if isinstance(g, dict) for h in (g.get("hooks") or [])
+    ):
+        data["hooks"] = _strip_our_hooks(data["hooks"])
+        if not data["hooks"]:
+            del data["hooks"]
+        hook_msg = "\nhooks 제거: --hooks 없이 설치해서 hook 항목은 뺐습니다."
     current = data.get("statusLine")
     cur_cmd = current.get("command") if isinstance(current, dict) else None
 
     if isinstance(current, dict) and is_ours(cur_cmd):
         # 우리 것을 다시 설치: 옵션만 갱신하고, 감싸던 명령은 유지
         new = dict(current)
-        new["command"] = build_command(flags, wrapped_command(cur_cmd), exe)
+        new["command"] = build_command(flags, wrapped_command(cur_cmd), exe_path)
         _apply_refresh(new, cur_cmd)
-        if new == current:
+        if new == current and not hook_msg:
             return "이미 같은 설정으로 설치되어 있습니다."
         data["statusLine"] = new
-        return _save(path, data, f"{path} 의 statusLine 옵션을 갱신했습니다.\n→ {new['command']}")
+        return _save(path, data, f"{path} 의 statusLine 옵션을 갱신했습니다.\n→ {new['command']}" + hook_msg)
 
     if current and wrap:
         if not isinstance(cur_cmd, str) or not cur_cmd.strip():
             raise SettingsError("기존 statusLine에 command가 없어서 감쌀 수 없습니다. --force를 사용하세요.")
         new = dict(current)  # padding 등 기존 키 보존
-        new["command"] = build_command(flags, cur_cmd, exe)
+        new["command"] = build_command(flags, cur_cmd, exe_path)
         _apply_refresh(new, None)
         data["statusLine"] = new
-        return _save(path, data, f"기존 상태줄 뒤에 사용량을 붙이도록 설정했습니다.\n→ {new['command']}")
+        return _save(path, data, f"기존 상태줄 뒤에 사용량을 붙이도록 설정했습니다.\n→ {new['command']}" + hook_msg)
 
     if current and not force:
         raise SettingsError(
@@ -164,10 +229,17 @@ def install(
             "  덮어쓰려면:   cc-usage-line install --force   (백업은 남습니다)"
         )
 
-    new = {"type": "command", "command": build_command(flags, None, exe), "padding": 0}
+    new = {"type": "command", "command": build_command(flags, None, exe_path), "padding": 0}
     _apply_refresh(new, None)
     data["statusLine"] = new
-    return _save(path, data, f"{path} 에 statusLine을 추가했습니다.\n→ {new['command']}")
+    return _save(path, data, f"{path} 에 statusLine을 추가했습니다.\n→ {new['command']}" + hook_msg)
+
+
+def _remove_state(settings: Path) -> None:
+    try:
+        (settings.parent / "cc-usage-line-state.json").unlink()
+    except OSError:
+        pass
 
 
 def uninstall(path: Optional[Path] = None) -> str:
@@ -175,8 +247,19 @@ def uninstall(path: Optional[Path] = None) -> str:
     data = _load(path)
     current = data.get("statusLine")
     cur_cmd = current.get("command") if isinstance(current, dict) else None
+    had_hooks = False
+    if isinstance(data.get("hooks"), dict):
+        stripped = _strip_our_hooks(data["hooks"])
+        had_hooks = stripped != data["hooks"]
+        if had_hooks:
+            data["hooks"] = stripped
+            if not stripped:
+                del data["hooks"]
     if not is_ours(cur_cmd):
+        if had_hooks:
+            return _save(path, data, "hook 항목을 제거했습니다.")
         return "cc-usage-line 이 설정되어 있지 않아 아무것도 바꾸지 않았습니다."
+    _remove_state(path)
 
     original = wrapped_command(cur_cmd)
     if original:

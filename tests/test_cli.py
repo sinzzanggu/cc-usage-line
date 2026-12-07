@@ -20,3 +20,14 @@ def test_run_wrapped_passes_stdin():
 
 def test_run_wrapped_failure_is_silent():
     assert run_wrapped("definitely-not-a-real-command-xyz 2>/dev/null", RAW) == ""
+
+
+def test_hook_subcommand_sets_and_clears_flag(tmp_path, monkeypatch):
+    from cc_usage_line import state as S
+    from cc_usage_line.cli import hook
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    assert hook("waiting", '{"session_id": "s1"}') == 0
+    assert S.get_flag(S.load(), "s1", __import__("time").time()) == "waiting"
+    assert hook("clear", '{"session_id": "s1"}') == 0
+    assert S.get_flag(S.load(), "s1", __import__("time").time()) is None
+    assert hook("waiting", "garbage") == 0  # 절대 실패하지 않는다

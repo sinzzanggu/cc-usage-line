@@ -133,6 +133,13 @@ LINES = {
         "panic": ["이 속도면 리셋보다 {gap} 먼저 바닥나!", "이놈아! 리셋 {gap} 전에 다 쓰겠다!", "멈춰! 좀 쉬었다 하게!"],
         "empty": ["다 썼구먼… 리셋은 {reset}", "오늘은 여기까지 하세나"],
         "sleep": ["zzZ…", "드르렁… zzZ"],
+        "waiting": ["이놈아! 허락 기다리고 있잖아!", "여기 좀 보게! 물어보고 있구먼!"],
+        "idle": ["다 끝났구먼, 뭐 하고 있나", "답 나왔네, 읽어보게"],
+        # 잔소리: 기분 멘트 사이사이에 끼어든다
+        "ctx_high": ["대화가 길구먼, /compact 한번 하게", "기억이 {ctx}%나 찼어, 정리 좀 하게"],
+        "ctx_full": ["꽉 찼구먼! /compact 하게!", "{ctx}%야, 곧 앞 얘기 까먹겠다!"],
+        "rest_2h": ["두 시간째구먼, 물이라도 마시게", "일어나서 기지개 좀 켜게"],
+        "rest_4h": ["네 시간째야… 허리 생각도 좀 하게", "밥은 먹었나? 좀 쉬게"],
     },
     "en": {
         "calm":  ["Plenty left, sonny", "No rush, no rush", "Hard at work, eh?", "Time for some tea"],
@@ -141,6 +148,12 @@ LINES = {
         "panic": ["You'll run dry {gap} before reset!", "Empty {gap} before reset, sonny!", "Stop! Take a break!"],
         "empty": ["All gone… resets {reset}", "That's it for today"],
         "sleep": ["zzZ…", "*snore* zzZ"],
+        "waiting": ["Hey! It's asking you something!", "Over here! Permission needed!"],
+        "idle": ["It's done, sonny. Go read it", "Answer's ready, what are you doing?"],
+        "ctx_high": ["Long chat… run /compact", "Memory's {ctx}% full, tidy up"],
+        "ctx_full": ["It's full! Run /compact!", "{ctx}%! It'll forget the start!"],
+        "rest_2h": ["Two hours in. Drink some water", "Stand up and stretch, sonny"],
+        "rest_4h": ["Four hours… think of your back", "Have you eaten? Take a break"],
     },
 }
 
@@ -271,6 +284,10 @@ def timeline(mood: str, x_max: int, target_hi: bool) -> list[tuple[list[str], in
 
     if mood == "sleep":
         return [(DOZE, 0, False), (DOZE, 0, False), (NOD, 0, False), (NOD, 0, False)]
+    if mood == "waiting":  # 게이지 옆에서 지팡이를 번쩍번쩍
+        return [(ANGRY, x_max, False), (STAND, x_max, False)]
+    if mood == "idle":     # 왼쪽에서 이쪽을 보며 서성
+        return [(STAND, 0, False), (flip(STAND), 0, False), (flip(STAND), 0, False), (STAND, 0, False)]
     if mood == "empty":
         return [(DOZE, x_max, False)] * 3 + [(NOD, x_max, False)] * 2
     if mood == "panic":
@@ -285,16 +302,25 @@ def timeline(mood: str, x_max: int, target_hi: bool) -> list[tuple[list[str], in
 LINE_HOLD = 8  # 멘트는 최소 이 초 동안 유지 (짧은 동작 반복 중에 휙휙 바뀌지 않게)
 
 
-def pick_line(lang: str, mood: str, info: dict, t: int, cycle: int) -> str:
-    """값이 있는 멘트만 골라, 한 동안 같은 멘트를 유지하며 돌아가며 보여준다."""
+def pick_line(lang: str, mood: str, info: dict, t: int, cycle: int, extras: tuple = ()) -> str:
+    """값이 있는 멘트만 골라, 한 동안 같은 멘트를 유지하며 돌아가며 보여준다.
+    extras(잔소리 종류)가 있으면 기분 멘트와 잔소리를 번갈아 보여준다."""
     import string
 
     def needs(s: str) -> set:
         return {f for _, f, _, _ in string.Formatter().parse(s) if f}
 
-    lines = [l for l in LINES.get(lang, LINES["en"])[mood] if needs(l) <= info.keys()]
-    if not lines:
+    table = LINES.get(lang, LINES["en"])
+    base = [l for l in table[mood] if needs(l) <= info.keys()]
+    nags = [l for key in extras for l in table.get(key, ()) if needs(l) <= info.keys()]
+    if not base and not nags:
         return ""
+    lines = []
+    for i in range(max(len(base), len(nags))):
+        if base:
+            lines.append(base[i % len(base)])
+        if nags:
+            lines.append(nags[i % len(nags)])
     period = max(cycle, LINE_HOLD)
     return lines[(t // period) % len(lines)].format(**info)
 
@@ -324,6 +350,8 @@ def render_buddy(
     lang: str = "ko",
     info: Optional[dict] = None,
     line_mood: Optional[str] = None,
+    extras: tuple = (),
+    ctx: Optional[float] = None,
 ) -> Canvas:
     x_max, gx = layout(width)
     frames = timeline(mood, x_max, target_hi)
@@ -333,9 +361,25 @@ def render_buddy(
     cv.sprite(x, sprite)
 
     info = {k: v for k, v in (info or {}).items() if v}
-    line = pick_line(lang, line_mood or mood, info, t, len(frames))
+    line = pick_line(lang, line_mood or mood, info, t, len(frames), extras)
     cv.text(x + SPRITE_W, 0, "╭ " + line, TEXT)
 
     draw_gauge(cv, gx, 1, gauges[0], poked and target_hi)
     draw_gauge(cv, gx, 2, gauges[1], poked and not target_hi)
+    if ctx is not None:
+        draw_ctx(cv, gx, 3, ctx)
     return cv
+
+
+CTX_BAR = 6
+
+
+def draw_ctx(cv: Canvas, x: int, y: int, pct: float) -> None:
+    """작은 컨텍스트 게이지: 'ctx ▰▰▰▱▱▱ 48%'. 80%부터 노랑, 95%부터 빨강."""
+    pct = max(0.0, min(100.0, pct))
+    color = DIM if pct < 80 else (YELLOW if pct < 95 else RED)
+    filled = round(pct / 100 * CTX_BAR)
+    x = cv.text(x, y, "ctx ", DIM)
+    x = cv.text(x, y, "▰" * filled, color)
+    x = cv.text(x, y, "▱" * (CTX_BAR - filled), TRACK)
+    cv.text(x, y, f" {pct:.0f}%", color)

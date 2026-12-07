@@ -30,6 +30,7 @@ class Window:
     used: float                     # 0~100
     resets_at: Optional[float]      # Unix epoch 초
     length: int                     # 창 길이(초)
+    recent_rate: Optional[float] = None  # 최근 속도(%/초). 있으면 평균 대신 이걸 쓴다
 
     def elapsed_fraction(self, now: float) -> Optional[float]:
         """창이 얼마나 지났는지 0~1. 리셋 시각을 모르면 None."""
@@ -38,22 +39,30 @@ class Window:
         left = self.resets_at - now
         return min(max(1 - left / self.length, 0.0), 1.0)
 
+    def rate(self, now: float) -> Optional[float]:
+        """%/초. 최근 속도가 있으면 그것, 없으면 창 시작부터의 평균."""
+        if self.recent_rate is not None:
+            return self.recent_rate
+        frac = self.elapsed_fraction(now)
+        if frac is None or frac < MIN_ELAPSED_FOR_PACE:
+            return None
+        return self.used / (frac * self.length)
+
     def time_to_empty(self, now: float) -> Optional[float]:
         """지금 속도를 유지하면 몇 초 뒤 100%가 되는지. 리셋 전에 안 바닥나면 None."""
-        frac = self.elapsed_fraction(now)
-        if frac is None or frac < MIN_ELAPSED_FOR_PACE or self.used <= 0:
+        r = self.rate(now)
+        if not r or self.used <= 0:
             return None
-        rate = self.used / (frac * self.length)  # %/초
-        secs = max(0.0, (100 - self.used) / rate)
+        secs = max(0.0, (100 - self.used) / r)
         left = self.resets_at - now if self.resets_at else None
         return secs if left is None or secs < left else None
 
     def projected(self, now: float) -> Optional[float]:
         """지금 속도를 유지하면 창이 끝날 때 몇 %가 될지."""
-        frac = self.elapsed_fraction(now)
-        if frac is None or frac < MIN_ELAPSED_FOR_PACE:
+        r = self.rate(now)
+        if r is None or self.resets_at is None:
             return None
-        return self.used / frac
+        return self.used + r * max(0.0, self.resets_at - now)
 
 
 def color_for(pct: float) -> str:
@@ -122,6 +131,29 @@ def fmt_duration(sec: float, lang: str = "en") -> str:
     return f"{m}m" if m else "moments"
 
 
+def extract_extras(data: Any) -> dict:
+    """컨텍스트 사용률, 세션 길이(초), 세션 ID. 없으면 빠진다."""
+    out: dict = {}
+    if not isinstance(data, dict):
+        return out
+    cw = data.get("context_window")
+    if isinstance(cw, dict):
+        try:
+            out["ctx"] = float(cw["used_percentage"])
+        except (KeyError, TypeError, ValueError):
+            pass
+    cost = data.get("cost")
+    if isinstance(cost, dict):
+        try:
+            out["duration"] = float(cost["total_duration_ms"]) / 1000
+        except (KeyError, TypeError, ValueError):
+            pass
+    sid = data.get("session_id")
+    if isinstance(sid, str) and sid:
+        out["session_id"] = sid
+    return out
+
+
 def extract(data: Any) -> dict[str, Window]:
     """rate_limits에서 창별 데이터를 꺼낸다. 없거나 이상한 창은 빠진다."""
     if not isinstance(data, dict):
@@ -146,9 +178,22 @@ BUDDY_MIN_WIDTH = 50
 MOOD_RANK = {"calm": 0, "worry": 1, "panic": 2, "empty": 3}
 
 
-def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets: bool) -> str:
+CTX_HIGH, CTX_FULL = 80, 95
+REST_2H, REST_4H = 2 * 3600, 4 * 3600
+
+
+def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets: bool,
+                       extras_in: Optional[dict] = None, st: Optional[dict] = None) -> str:
     from .buddy import DIM as B_DIM
     from .buddy import Gauge, mood_for, render_buddy
+    from . import state as S
+
+    extras_in = extras_in or {}
+    st = st if st is not None else {}
+
+    # 최근 속도 (상태 파일의 샘플로)
+    for label, w in windows.items():
+        w.recent_rate = S.recent_rate(st, label, now)
 
     gauges, moods = [], {}
     for label, _, _ in WINDOWS:
@@ -188,7 +233,29 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
         elif proj is not None and proj < 100:
             info["proj"] = f"{proj:.0f}"
 
-    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood)
+    # 잔소리거리: 컨텍스트, 세션 길이
+    nags: list = []
+    ctx = extras_in.get("ctx")
+    if ctx is not None:
+        info["ctx"] = f"{ctx:.0f}"
+        if ctx >= CTX_FULL:
+            nags.append("ctx_full")
+        elif ctx >= CTX_HIGH:
+            nags.append("ctx_high")
+    dur = extras_in.get("duration")
+    if dur is not None:
+        if dur >= REST_4H:
+            nags.append("rest_4h")
+        elif dur >= REST_2H:
+            nags.append("rest_2h")
+
+    # hook이 기록한 대기 상태가 있으면 그게 제일 급하다
+    flag = S.get_flag(st, extras_in.get("session_id"), now)
+    if flag:
+        mood, line_mood, nags = flag, None, []
+
+    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood,
+                      tuple(nags), ctx)
     return "\n".join(cv.to_ansi())
 
 
@@ -209,6 +276,9 @@ def render(
     buddy: bool = False,
     width: int = 80,
     lang: str = "en",
+    use_state: bool = True,
+    state_path=None,
+    demo_state: Optional[dict] = None,
 ) -> str:
     """stdin 원문을 받아 상태줄 문자열을 돌려준다. 어떤 입력에도 예외를 던지지 않는다."""
     now = time.time() if now is None else now
@@ -222,7 +292,11 @@ def render(
     # 버디는 트루컬러가 필요하고 화면도 넓어야 한다. 아니면 한 줄 표시로 돌아간다
     if buddy and use_color and width >= BUDDY_MIN_WIDTH:
         try:
-            return render_buddy_lines(windows, now, width, lang, resets)
+            from . import state as S
+            st = S.load(state_path) if use_state else (demo_state or {})
+            if use_state and S.record_samples(st, {k: w.used for k, w in windows.items()}, now):
+                S.save(st, state_path)
+            return render_buddy_lines(windows, now, width, lang, resets, extract_extras(data), st)
         except Exception:
             pass  # 버디가 실패해도 사용량 표시는 계속 나와야 한다
     if not windows:
