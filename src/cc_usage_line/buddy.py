@@ -129,14 +129,16 @@ LINES = {
     "ko": {
         "calm":  ["허허, 아직 넉넉하구먼", "천천히들 하게나", "오늘도 열심이구먼", "차 한잔 하고 하게"],
         "worry": ["어허… 좀 빨리 닳는구먼", "이 속도면 리셋 땐 {proj}%쯤이겠구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄", "허리 좀 펴고 하게"],
-        "panic": ["이 속도면 {eta} 뒤에 다 써버려!", "이놈아! {eta}이면 바닥난다!", "멈춰! 좀 쉬었다 하게!", "이놈아! 한도 다 쓰겠다!"],
+        "tight": ["아슬아슬하구먼… 리셋 {gap} 전에 바닥나겠어", "조금만 늦추면 버티겠구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄"],
+        "panic": ["이 속도면 리셋보다 {gap} 먼저 바닥나!", "이놈아! 리셋 {gap} 전에 다 쓰겠다!", "멈춰! 좀 쉬었다 하게!"],
         "empty": ["다 썼구먼… 리셋은 {reset}", "오늘은 여기까지 하세나"],
         "sleep": ["zzZ…", "드르렁… zzZ"],
     },
     "en": {
         "calm":  ["Plenty left, sonny", "No rush, no rush", "Hard at work, eh?", "Time for some tea"],
         "worry": ["Hmm, burning fast…", "You'll be at ~{proj}% by reset", "Easy now, easy", "Stretch your back"],
-        "panic": ["At this pace you're out in {eta}!", "Empty in {eta}, sonny!", "Stop! Take a break!", "Whoa! You'll hit the limit!"],
+        "tight": ["Cutting it close… out {gap} before reset", "Ease up a bit and you'll make it", "Easy now, easy"],
+        "panic": ["You'll run dry {gap} before reset!", "Empty {gap} before reset, sonny!", "Stop! Take a break!"],
         "empty": ["All gone… resets {reset}", "That's it for today"],
         "sleep": ["zzZ…", "*snore* zzZ"],
     },
@@ -226,12 +228,16 @@ class Gauge:
     note: str = ""   # 리셋 시간 등
 
 
+# 예상치가 100%를 살짝 넘는 정도는 오차 범위라 '위험'으로 치지 않는다 (100~110%는 '주의')
+PANIC_AT = 110
+
+
 def mood_for(projected: Optional[float], used: float) -> str:
     if used >= 99:
         return "empty"
     if projected is None:
         projected = used  # 창이 막 시작해 예측이 없으면 현재 사용률로
-    if projected >= 100:
+    if projected >= PANIC_AT:
         return "panic"
     if projected >= 80:
         return "worry"
@@ -311,6 +317,7 @@ def render_buddy(
     width: int = 80,
     lang: str = "ko",
     info: Optional[dict] = None,
+    line_mood: Optional[str] = None,
 ) -> Canvas:
     x_max, gx = layout(width)
     frames = timeline(mood, x_max, target_hi)
@@ -320,7 +327,7 @@ def render_buddy(
     cv.sprite(x, sprite)
 
     info = {k: v for k, v in (info or {}).items() if v}
-    line = pick_line(lang, mood, info, t, len(frames))
+    line = pick_line(lang, line_mood or mood, info, t, len(frames))
     cv.text(x + SPRITE_W, 0, "╭ " + line, TEXT)
 
     draw_gauge(cv, gx, 1, gauges[0], poked and target_hi)

@@ -175,16 +175,20 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
     else:
         mood, target_hi, reset_note = "sleep", True, ""
 
-    info = {"reset": reset_note}
+    info, line_mood = {"reset": reset_note}, None
     if moods:
-        eta = windows[worst].time_to_empty(now)
-        proj = windows[worst].projected(now)
-        if eta is not None:
-            info["eta"] = fmt_duration(eta, lang)
-        if proj is not None:
+        w = windows[worst]
+        eta = w.time_to_empty(now)
+        proj = w.projected(now)
+        if eta is not None and w.resets_at:
+            # 몇 시간 뒤 바닥나는지보다 '리셋보다 얼마나 먼저'가 바로 와닿는다
+            info["gap"] = fmt_duration(w.resets_at - now - eta, lang)
+            if mood == "worry":
+                line_mood = "tight"  # 100~110%: 리셋 직전에 아슬아슬하게 바닥
+        elif proj is not None and proj < 100:
             info["proj"] = f"{proj:.0f}"
 
-    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info)
+    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood)
     return "\n".join(cv.to_ansi())
 
 

@@ -18,7 +18,7 @@ from cc_usage_line.buddy import DIM, GREEN, RED, YELLOW, Gauge, render_buddy, ti
 # 미리보기에선 멘트에 들어갈 값을 고정해서 보여준다
 INFO = {
     "worry": {"proj": "92"},
-    "panic": {"eta": "1시간 20분", "proj": "160"},
+    "panic": {"gap": "1시간 10분"},
     "empty": {"reset": "42분 뒤"},
 }
 

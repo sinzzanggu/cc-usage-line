@@ -37,6 +37,7 @@ def test_moods():
     assert mood_for(50, 20) == "calm"
     assert mood_for(90, 40) == "worry"
     assert mood_for(130, 60) == "panic"
+    assert mood_for(105, 60) == "worry"  # 100~110%는 오차 범위 → 주의
     assert mood_for(None, 99.5) == "empty"
     assert mood_for(None, 85) == "worry"  # 예측이 없으면 현재 사용률로
 
@@ -64,7 +65,7 @@ def test_canvas_never_overflows_width():
             x_max, _ = layout(width)
             for t in range(len(timeline(mood, x_max, True))):
                 g = (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 100, RED, "Wed 09:00"))
-                cv = render_buddy(g, mood, True, t, width, "ko", {"reset": "Wed 09:00", "eta": "1일 23시간", "proj": "999"})
+                cv = render_buddy(g, mood, True, t, width, "ko", {"reset": "Wed 09:00", "gap": "1일 23시간", "proj": "99"})
                 for line in cv.to_ansi():
                     assert text_width(visible(line)) <= width
 
@@ -112,11 +113,27 @@ def test_buddy_bar_color_follows_pace_not_absolute():
     assert "30%" in visible(gauge_line)
 
 
-def test_eta_line_when_running_out():
-    # 1시간 지나 30% 사용 → 시간당 30% → 남은 70%는 2시간 20분 뒤 바닥 (리셋은 4시간 뒤)
+def test_panic_line_compares_with_reset():
+    # 1시간에 30% → 남은 70%는 2시간 20분 뒤 바닥, 리셋은 4시간 뒤 → 리셋보다 1시간 40분 먼저
     raw = payload(five=30, five_reset=NOW + 4 * H)
     seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")).split("\n")[0] for dt in range(0, 40)}
-    assert any("2시간 19분" in l or "2시간 20분" in l for l in seen), seen
+    assert any(re.search(r"리셋보다 1시간 [34]\d분 먼저", l) for l in seen), seen
+
+
+def test_barely_over_is_tight_not_panic():
+    # 사용자 사례: 리셋 2분 전에 바닥 → 지팡이 휘두르지 않고 '아슬아슬'
+    # 5시간 창, 1시간 57분 경과에 39.5% 사용 → 3시간 1분 뒤 바닥, 리셋은 3시간 3분 뒤
+    raw = payload(five=39.5, five_reset=NOW + 3 * H + 3 * 60)
+    seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")).split("\n")[0] for dt in range(0, 40)}
+    assert not any("먼저 바닥나!" in l or "다 쓰겠다" in l for l in seen), seen
+    assert any("아슬아슬" in l for l in seen), seen
+
+
+def test_proj_line_never_says_over_100():
+    from cc_usage_line.buddy import LINES  # noqa: F401
+    raw = payload(five=39.5, five_reset=NOW + 3 * H + 3 * 60)
+    for dt in range(0, 40):
+        assert "리셋 땐 10" not in render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")
 
 
 def test_no_eta_when_reset_comes_first():
@@ -141,12 +158,12 @@ def test_lines_without_values_are_skipped():
     for t in range(100):
         line = pick_line("ko", "panic", {}, t, 2)
         assert "{" not in line and line
-    assert "1시간" in pick_line("ko", "panic", {"eta": "1시간"}, 0, 2)
+    assert "1시간" in pick_line("ko", "panic", {"gap": "1시간"}, 0, 2)
 
 
 def test_line_holds_for_a_while_in_short_cycles():
     from cc_usage_line.buddy import LINE_HOLD, pick_line
-    first = [pick_line("ko", "panic", {"eta": "1시간"}, t, 2) for t in range(LINE_HOLD)]
+    first = [pick_line("ko", "panic", {"gap": "1시간"}, t, 2) for t in range(LINE_HOLD)]
     assert len(set(first)) == 1
 
 
