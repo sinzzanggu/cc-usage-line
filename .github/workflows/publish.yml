@@ -17,7 +17,7 @@ jobs:
     permissions:
       id-token: write   # PyPI Trusted Publishing(OIDC)용
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v6
       - name: 태그와 패키지 버전이 같은지 확인
         run: |

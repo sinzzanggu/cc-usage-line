@@ -2,7 +2,7 @@
 
 [![test](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml/badge.svg)](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![No network](https://img.shields.io/badge/network-none-brightgreen)
 
 Claude Code 하단 상태줄에 **5시간 한도**와 **주간 한도** 사용률을 표시합니다.

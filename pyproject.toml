@@ -8,7 +8,7 @@ version = "0.2.0"
 description = "Show Claude Code 5-hour and weekly limit usage in the status line. No network, no credentials."
 readme = "README.md"
 license = "MIT"
-requires-python = ">=3.9"
+requires-python = ">=3.10"
 dependencies = []
 keywords = ["claude", "claude-code", "statusline", "usage"]
 classifiers = [
