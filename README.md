@@ -103,6 +103,34 @@ cc-usage-line install --wrap --buddy --resets --lang ko --hooks
 > cc-usage-line install --buddy --resets --lang ko
 > ```
 
+## 🎭 캐릭터 팩
+
+할아버지는 첫 번째 캐릭터일 뿐입니다. 캐릭터는 **폴더 하나**로 추가할 수 있고, 코드를 건드릴 필요가 없습니다.
+
+```bash
+cc-usage-line characters                 # 쓸 수 있는 캐릭터 목록
+cc-usage-line demo --character grandpa   # 미리보기
+cc-usage-line install --buddy --character grandpa
+```
+
+팩 구조 (`src/cc_usage_line/characters/<이름>/`):
+
+```
+character.json   이름, 팔레트, 장면(scenes), 멘트(lines)
+stand.txt        스프라이트: 한 줄 = 픽셀 한 줄, 글자 = 팔레트 키, '.' = 투명
+step.txt         걷기 프레임
+poke_hi.txt      위쪽(5h) 게이지를 치는 프레임
+poke_lo.txt      아래쪽(7d) 게이지를 치는 프레임
+...              그 외 장면에서 쓰는 스프라이트는 자유
+```
+
+- 크기는 자유지만 높이는 짝수여야 합니다 (터미널 한 줄 = 픽셀 두 줄). 할아버지는 10×8입니다.
+- `scenes`는 기분별 1초 단위 프레임 목록입니다. `"walk_in"`/`"walk_out"`은 걸어오고 걸어가는 매크로, `["sprite", "home"|"far", 친다?, 반전?]`은 한 프레임입니다.
+- `lines`는 언어별 기분·잔소리 멘트입니다. `{gap}`, `{proj}`, `{reset}`, `{ctx}` 같은 값이 들어갈 수 있고, 값이 없는 멘트는 자동으로 건너뜁니다.
+- 로더가 크기·팔레트·필수 스프라이트·장면을 검사해서 틀리면 어디가 틀렸는지 알려줍니다.
+
+새 캐릭터 PR 환영합니다. `characters/grandpa/`를 복사해서 시작하면 됩니다.
+
 ## 한 줄 모드
 
 할아버지 없이 숫자만 간단히 볼 수도 있습니다.
@@ -128,6 +156,7 @@ cc-usage-line은 **Claude Code가 상태줄 스크립트에 stdin으로 넘겨�
 | `--pace` | 지금 속도를 유지했을 때 창이 끝날 때의 예상 사용률. 🟢 80% 미만, 🟡 100% 미만, 🔴 한도 초과 예상 |
 | `--buddy` | 도트 할아버지 모드 (위 참고) |
 | `--lang ko\|en` | 버디 멘트 언어 |
+| `--character NAME` | 버디 캐릭터 (기본 `grandpa`) |
 | `install --hooks` | 권한 대기·응답 완료를 알 수 있게 Claude Code hook 등록 |
 | `--wrap CMD` | `CMD`를 같은 입력으로 실행하고, 그 출력 뒤에 사용량을 붙임 |
 | `--no-color` | 색상 끄기 |

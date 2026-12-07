@@ -1,0 +1,320 @@
+{
+  "name": "grandpa",
+  "display": {
+    "ko": "할아버지",
+    "en": "Grandpa"
+  },
+  "author": "sinzzanggu",
+  "size": [
+    10,
+    8
+  ],
+  "palette": {
+    "H": [
+      235,
+      235,
+      235
+    ],
+    "S": [
+      241,
+      194,
+      160
+    ],
+    "s": [
+      214,
+      160,
+      128
+    ],
+    "G": [
+      70,
+      60,
+      60
+    ],
+    "K": [
+      150,
+      104,
+      72
+    ],
+    "k": [
+      120,
+      82,
+      56
+    ],
+    "W": [
+      240,
+      236,
+      220
+    ],
+    "P": [
+      78,
+      78,
+      104
+    ],
+    "F": [
+      60,
+      48,
+      44
+    ],
+    "C": [
+      176,
+      122,
+      60
+    ],
+    "R": [
+      255,
+      120,
+      120
+    ],
+    "D": [
+      126,
+      200,
+      255
+    ]
+  },
+  "scenes": {
+    "calm": [
+      "walk_in",
+      [
+        "poke",
+        "far",
+        true
+      ],
+      [
+        "stand",
+        "far"
+      ],
+      [
+        "stand",
+        "far"
+      ],
+      [
+        "stand",
+        "far"
+      ],
+      "walk_out"
+    ],
+    "worry": [
+      "walk_in",
+      [
+        "poke",
+        "far",
+        true
+      ],
+      [
+        "sweat",
+        "far"
+      ],
+      [
+        "poke",
+        "far",
+        true
+      ],
+      [
+        "sweat",
+        "far"
+      ],
+      [
+        "sweat",
+        "far"
+      ],
+      "walk_out"
+    ],
+    "panic": [
+      [
+        "angry",
+        "far"
+      ],
+      [
+        "poke",
+        "far",
+        true
+      ]
+    ],
+    "empty": [
+      [
+        "doze",
+        "far"
+      ],
+      [
+        "doze",
+        "far"
+      ],
+      [
+        "doze",
+        "far"
+      ],
+      [
+        "nod",
+        "far"
+      ],
+      [
+        "nod",
+        "far"
+      ]
+    ],
+    "sleep": [
+      [
+        "doze",
+        "home"
+      ],
+      [
+        "doze",
+        "home"
+      ],
+      [
+        "nod",
+        "home"
+      ],
+      [
+        "nod",
+        "home"
+      ]
+    ],
+    "waiting": [
+      [
+        "angry",
+        "far"
+      ],
+      [
+        "stand",
+        "far"
+      ]
+    ],
+    "idle": [
+      [
+        "stand",
+        "home"
+      ],
+      [
+        "stand",
+        "home",
+        false,
+        true
+      ],
+      [
+        "stand",
+        "home",
+        false,
+        true
+      ],
+      [
+        "stand",
+        "home"
+      ]
+    ]
+  },
+  "lines": {
+    "ko": {
+      "calm": [
+        "허허, 아직 넉넉하구먼",
+        "천천히들 하게나",
+        "오늘도 열심이구먼",
+        "차 한잔 하고 하게"
+      ],
+      "worry": [
+        "어허… 좀 빨리 닳는구먼",
+        "이 속도면 리셋 땐 {proj}%쯤이겠구먼",
+        "쉬엄쉬엄 하게, 쉬엄쉬엄",
+        "허리 좀 펴고 하게"
+      ],
+      "tight": [
+        "아슬아슬하구먼… 리셋 {gap} 전에 바닥나겠어",
+        "조금만 늦추면 버티겠구먼",
+        "쉬엄쉬엄 하게, 쉬엄쉬엄"
+      ],
+      "panic": [
+        "이 속도면 리셋보다 {gap} 먼저 바닥나!",
+        "이놈아! 리셋 {gap} 전에 다 쓰겠다!",
+        "멈춰! 좀 쉬었다 하게!"
+      ],
+      "empty": [
+        "다 썼구먼… 리셋은 {reset}",
+        "오늘은 여기까지 하세나"
+      ],
+      "sleep": [
+        "zzZ…",
+        "드르렁… zzZ"
+      ],
+      "waiting": [
+        "이놈아! 허락 기다리고 있잖아!",
+        "여기 좀 보게! 물어보고 있구먼!"
+      ],
+      "idle": [
+        "다 끝났구먼, 뭐 하고 있나",
+        "답 나왔네, 읽어보게"
+      ],
+      "ctx_high": [
+        "대화가 길구먼, /compact 한번 하게",
+        "기억이 {ctx}%나 찼어, 정리 좀 하게"
+      ],
+      "ctx_full": [
+        "꽉 찼구먼! /compact 하게!",
+        "{ctx}%야, 곧 앞 얘기 까먹겠다!"
+      ],
+      "rest_2h": [
+        "두 시간째구먼, 물이라도 마시게",
+        "일어나서 기지개 좀 켜게"
+      ],
+      "rest_4h": [
+        "네 시간째야… 허리 생각도 좀 하게",
+        "밥은 먹었나? 좀 쉬게"
+      ]
+    },
+    "en": {
+      "calm": [
+        "Plenty left, sonny",
+        "No rush, no rush",
+        "Hard at work, eh?",
+        "Time for some tea"
+      ],
+      "worry": [
+        "Hmm, burning fast…",
+        "You'll be at ~{proj}% by reset",
+        "Easy now, easy",
+        "Stretch your back"
+      ],
+      "tight": [
+        "Cutting it close… out {gap} before reset",
+        "Ease up a bit and you'll make it",
+        "Easy now, easy"
+      ],
+      "panic": [
+        "You'll run dry {gap} before reset!",
+        "Empty {gap} before reset, sonny!",
+        "Stop! Take a break!"
+      ],
+      "empty": [
+        "All gone… resets {reset}",
+        "That's it for today"
+      ],
+      "sleep": [
+        "zzZ…",
+        "*snore* zzZ"
+      ],
+      "waiting": [
+        "Hey! It's asking you something!",
+        "Over here! Permission needed!"
+      ],
+      "idle": [
+        "It's done, sonny. Go read it",
+        "Answer's ready, what are you doing?"
+      ],
+      "ctx_high": [
+        "Long chat… run /compact",
+        "Memory's {ctx}% full, tidy up"
+      ],
+      "ctx_full": [
+        "It's full! Run /compact!",
+        "{ctx}%! It'll forget the start!"
+      ],
+      "rest_2h": [
+        "Two hours in. Drink some water",
+        "Stand up and stretch, sonny"
+      ],
+      "rest_4h": [
+        "Four hours… think of your back",
+        "Have you eaten? Take a break"
+      ]
+    }
+  }
+}

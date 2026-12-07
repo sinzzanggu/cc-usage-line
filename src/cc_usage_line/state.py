@@ -84,7 +84,7 @@ def recent_rate(data: dict, label: str, now: float) -> Optional[float]:
 # ── 세션별 대기 상태 (hook이 기록) ────────────────────────────────────
 def set_flag(data: dict, session_id: str, flag: str, now: float) -> None:
     sessions: dict = data.setdefault("sessions", {})
-    sessions[session_id] = {flag: round(now)}
+    sessions[session_id] = {flag: int(now)}  # 내림: 올림하면 잠깐 '미래'가 되어 무시된다
     # 오래된 세션 정리
     if len(sessions) > MAX_SESSIONS:
         for sid in sorted(sessions, key=lambda s: max(sessions[s].values() or [0]))[:-MAX_SESSIONS]:
@@ -103,7 +103,7 @@ def get_flag(data: dict, session_id: Optional[str], now: float) -> Optional[str]
     s = (data.get("sessions") or {}).get(session_id) or {}
     for flag in ("waiting", "idle"):
         ts = s.get(flag)
-        if isinstance(ts, (int, float)) and 0 <= now - ts <= STALE_FLAG:
+        if isinstance(ts, (int, float)) and -5 <= now - ts <= STALE_FLAG:  # 시계 오차 약간 허용
             return flag
     return None
 

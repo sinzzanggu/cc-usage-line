@@ -1,5 +1,6 @@
-"""상태줄을 돌아다니며 사용량 게이지를 지팡이로 톡톡 치는 도트 할아버지.
+"""버디 엔진: 캐릭터 팩(characters/)을 받아 상태줄 4줄을 그린다.
 
+캐릭터가 누구인지는 모른다. 스프라이트·장면·멘트는 전부 Character가 들고 온다.
 화면은 '셀' 격자(글자, 글자색, 배경색)로 그린다. 같은 격자를 ANSI로 출력하면 터미널 화면이 되고,
 PNG로 그리면 미리보기가 된다 (tools/preview.py). 그래서 미리보기와 실제 화면이 어긋나지 않는다.
 
@@ -12,6 +13,8 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Optional
 
+from .characters import Character
+
 RGB = tuple  # (r, g, b)
 
 # ── 색 ──────────────────────────────────────────────────────────────
@@ -19,144 +22,6 @@ TEXT = (205, 214, 244)
 DIM = (127, 132, 156)
 GREEN, YELLOW, RED = (166, 227, 161), (249, 226, 175), (243, 139, 168)
 TRACK = (69, 71, 90)
-
-PALETTE = {
-    "H": (235, 235, 235),  # 흰 머리·수염
-    "S": (241, 194, 160),  # 피부
-    "s": (214, 160, 128),  # 코·감은 눈
-    "G": (70, 60, 60),     # 눈(안경)
-    "K": (150, 104, 72),   # 갈색 조끼
-    "k": (120, 82, 56),    # 조끼 단추줄
-    "W": (240, 236, 220),  # 셔츠 소매
-    "P": (78, 78, 104),    # 바지
-    "F": (60, 48, 44),     # 신발
-    "C": (176, 122, 60),   # 지팡이
-    "R": (255, 120, 120),  # 화나서 빨개진 볼
-    "D": (126, 200, 255),  # 땀
-}
-
-# ── 스프라이트: 10x8 픽셀 = 터미널 10칸 x 4줄, 오른쪽을 봄 ─────────────
-STAND = [
-    "...SSSS...",
-    "..HSSSSH..",
-    "..HSGSGs..",
-    "...HHHHH..",
-    "..KKkKKW..",
-    "..KKkKKSC.",
-    "...P..P.C.",
-    "...F..F.C.",
-]
-STEP = [
-    "...SSSS...",
-    "..HSSSSH..",
-    "..HSGSGs..",
-    "...HHHHH..",
-    "..KKkKKW..",
-    "..KKkKKSC.",
-    "..P....PC.",
-    "..F....FC.",
-]
-POKE_HI = [  # 위쪽(5h) 게이지를 찌름: 지팡이가 3번째 픽셀줄 = 터미널 2번째 줄 아래칸
-    "...SSSS...",
-    "..HSSSSH..",
-    "..HSGSGs..",
-    "...HHHHSCC",
-    "..KKkKKS..",
-    "..KKkKK...",
-    "...P..P...",
-    "...F..F...",
-]
-POKE_LO = [  # 아래쪽(7d) 게이지를 찌름
-    "...SSSS...",
-    "..HSSSSH..",
-    "..HSGSGs..",
-    "...HHHHH..",
-    "..KKkKKW..",
-    "..KKkKKSCC",
-    "...P..P...",
-    "...F..F...",
-]
-SWEAT = [
-    "...SSSS.D.",
-    "..HSSSSH..",
-    "..HSGSGsD.",
-    "...HHHHH..",
-    "..KKkKKW..",
-    "..KKkKKSC.",
-    "...P..P.C.",
-    "...F..F.C.",
-]
-ANGRY = [  # 지팡이 번쩍
-    "...SSSS.C.",
-    "..HSSSSHC.",
-    "..HRGSGRC.",
-    "...HHHHHC.",
-    "..KKkKKSC.",
-    "..KKkKK...",
-    "...P..P...",
-    "...F..F...",
-]
-DOZE = [  # 앉아서 꾸벅
-    "..........",
-    "...SSSS...",
-    "..HSSSSH..",
-    "..HSssss..",
-    "...HHHHH..",
-    "..KKkKKKW.",
-    "..PPPPPPC.",
-    "..FF..FFC.",
-]
-NOD = [  # 꾸벅 (고개 숙임)
-    "..........",
-    "..........",
-    "...SSSS...",
-    "..HSssssH.",
-    "...HHHHH..",
-    "..KKkKKKW.",
-    "..PPPPPPC.",
-    "..FF..FFC.",
-]
-SPRITE_W, SPRITE_H = 10, 8
-ROWS = SPRITE_H // 2
-
-
-def flip(sprite: list[str]) -> list[str]:
-    return [row[::-1] for row in sprite]
-
-
-# ── 멘트 ────────────────────────────────────────────────────────────
-LINES = {
-    "ko": {
-        "calm":  ["허허, 아직 넉넉하구먼", "천천히들 하게나", "오늘도 열심이구먼", "차 한잔 하고 하게"],
-        "worry": ["어허… 좀 빨리 닳는구먼", "이 속도면 리셋 땐 {proj}%쯤이겠구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄", "허리 좀 펴고 하게"],
-        "tight": ["아슬아슬하구먼… 리셋 {gap} 전에 바닥나겠어", "조금만 늦추면 버티겠구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄"],
-        "panic": ["이 속도면 리셋보다 {gap} 먼저 바닥나!", "이놈아! 리셋 {gap} 전에 다 쓰겠다!", "멈춰! 좀 쉬었다 하게!"],
-        "empty": ["다 썼구먼… 리셋은 {reset}", "오늘은 여기까지 하세나"],
-        "sleep": ["zzZ…", "드르렁… zzZ"],
-        "waiting": ["이놈아! 허락 기다리고 있잖아!", "여기 좀 보게! 물어보고 있구먼!"],
-        "idle": ["다 끝났구먼, 뭐 하고 있나", "답 나왔네, 읽어보게"],
-        # 잔소리: 기분 멘트 사이사이에 끼어든다
-        "ctx_high": ["대화가 길구먼, /compact 한번 하게", "기억이 {ctx}%나 찼어, 정리 좀 하게"],
-        "ctx_full": ["꽉 찼구먼! /compact 하게!", "{ctx}%야, 곧 앞 얘기 까먹겠다!"],
-        "rest_2h": ["두 시간째구먼, 물이라도 마시게", "일어나서 기지개 좀 켜게"],
-        "rest_4h": ["네 시간째야… 허리 생각도 좀 하게", "밥은 먹었나? 좀 쉬게"],
-    },
-    "en": {
-        "calm":  ["Plenty left, sonny", "No rush, no rush", "Hard at work, eh?", "Time for some tea"],
-        "worry": ["Hmm, burning fast…", "You'll be at ~{proj}% by reset", "Easy now, easy", "Stretch your back"],
-        "tight": ["Cutting it close… out {gap} before reset", "Ease up a bit and you'll make it", "Easy now, easy"],
-        "panic": ["You'll run dry {gap} before reset!", "Empty {gap} before reset, sonny!", "Stop! Take a break!"],
-        "empty": ["All gone… resets {reset}", "That's it for today"],
-        "sleep": ["zzZ…", "*snore* zzZ"],
-        "waiting": ["Hey! It's asking you something!", "Over here! Permission needed!"],
-        "idle": ["It's done, sonny. Go read it", "Answer's ready, what are you doing?"],
-        "ctx_high": ["Long chat… run /compact", "Memory's {ctx}% full, tidy up"],
-        "ctx_full": ["It's full! Run /compact!", "{ctx}%! It'll forget the start!"],
-        "rest_2h": ["Two hours in. Drink some water", "Stand up and stretch, sonny"],
-        "rest_4h": ["Four hours… think of your back", "Have you eaten? Take a break"],
-    },
-}
-
 
 # ── 셀 캔버스 ───────────────────────────────────────────────────────
 @dataclass
@@ -192,7 +57,7 @@ class Canvas:
             x += w
         return x
 
-    def sprite(self, x: int, sprite: list[str]) -> None:
+    def sprite(self, x: int, sprite: list[str], palette: dict) -> None:
         """픽셀 2줄을 셀 1줄에 그린다: ▀ = 위 픽셀(글자색) + 아래 픽셀(배경색)."""
         for row in range(0, len(sprite), 2):
             top, bot = sprite[row], sprite[row + 1]
@@ -200,7 +65,7 @@ class Canvas:
                 cx = x + i
                 if not 0 <= cx < self.width:
                     continue
-                tc, bc = PALETTE.get(t), PALETTE.get(b)
+                tc, bc = palette.get(t), palette.get(b)
                 if tc and bc:
                     self.cells[row // 2][cx] = Cell("▀", tc, bc)
                 elif tc:
@@ -267,42 +132,43 @@ BAR = 10
 WALK_STEP = 2
 
 
-def layout(width: int) -> tuple[int, int]:
-    """(할아버지가 걸어갈 수 있는 최대 x, 게이지 시작 x)."""
+def layout(width: int, sprite_w: int) -> tuple[int, int]:
+    """(캐릭터가 걸어갈 수 있는 최대 x, 게이지 시작 x)."""
     gauge_w = 3 + BAR + 6 + 12   # "5h " + 막대 + " 100% " + 메모
-    x_max = max(0, min(14, width - SPRITE_W - gauge_w))
+    x_max = max(0, min(14, width - sprite_w - gauge_w))
     x_max -= x_max % WALK_STEP
-    return x_max, x_max + SPRITE_W
+    return x_max, x_max + sprite_w
 
 
-def timeline(mood: str, x_max: int, target_hi: bool) -> list[tuple[list[str], int, bool]]:
-    """(스프라이트, x, 게이지를 쳤는지) 목록. 한 칸 = 1초."""
-    poke = POKE_HI if target_hi else POKE_LO
+Frame = tuple  # (스프라이트 줄들, x, 게이지를 쳤는지)
+
+
+def timeline(char: Character, mood: str, x_max: int, target_hi: bool) -> list[Frame]:
+    """캐릭터 팩의 장면 명세를 1초 단위 프레임 목록으로 푼다."""
+    spec = char.scenes.get(mood) or char.scenes.get("worry" if mood == "tight" else "calm")
+    poke_name = "poke_hi" if target_hi else "poke_lo"
     steps = list(range(0, x_max + 1, WALK_STEP))
-    walk_in = [(STEP if i % 2 else STAND, x, False) for i, x in enumerate(steps)]
-    walk_out = [(flip(STEP if i % 2 else STAND), x, False) for i, x in enumerate(reversed(steps))]
-
-    if mood == "sleep":
-        return [(DOZE, 0, False), (DOZE, 0, False), (NOD, 0, False), (NOD, 0, False)]
-    if mood == "waiting":  # 게이지 옆에서 지팡이를 번쩍번쩍
-        return [(ANGRY, x_max, False), (STAND, x_max, False)]
-    if mood == "idle":     # 왼쪽에서 이쪽을 보며 서성
-        return [(STAND, 0, False), (flip(STAND), 0, False), (flip(STAND), 0, False), (STAND, 0, False)]
-    if mood == "empty":
-        return [(DOZE, x_max, False)] * 3 + [(NOD, x_max, False)] * 2
-    if mood == "panic":
-        return [(ANGRY, x_max, False), (poke, x_max, True)]
-    if mood == "worry":
-        at = [(poke, x_max, True), (SWEAT, x_max, False), (poke, x_max, True), (SWEAT, x_max, False), (SWEAT, x_max, False)]
-        return walk_in + at + walk_out
-    at = [(poke, x_max, True), (STAND, x_max, False), (STAND, x_max, False), (STAND, x_max, False)]
-    return walk_in + at + walk_out
+    out: list[Frame] = []
+    for item in spec:
+        if item == "walk_in":
+            out += [(char.sprite("step" if i % 2 else "stand"), x, False) for i, x in enumerate(steps)]
+        elif item == "walk_out":
+            out += [(char.sprite("step" if i % 2 else "stand", flip=True), x, False)
+                    for i, x in enumerate(reversed(steps))]
+        else:
+            name, pos, *rest = item
+            poked = bool(rest[0]) if rest else False
+            flip = bool(rest[1]) if len(rest) > 1 else False
+            if name == "poke":
+                name = poke_name
+            out.append((char.sprite(name, flip=flip), x_max if pos == "far" else 0, poked))
+    return out or [(char.sprite("stand"), 0, False)]
 
 
 LINE_HOLD = 8  # 멘트는 최소 이 초 동안 유지 (짧은 동작 반복 중에 휙휙 바뀌지 않게)
 
 
-def pick_line(lang: str, mood: str, info: dict, t: int, cycle: int, extras: tuple = ()) -> str:
+def pick_line(char: Character, lang: str, mood: str, info: dict, t: int, cycle: int, extras: tuple = ()) -> str:
     """값이 있는 멘트만 골라, 한 동안 같은 멘트를 유지하며 돌아가며 보여준다.
     extras(잔소리 종류)가 있으면 기분 멘트와 잔소리를 번갈아 보여준다."""
     import string
@@ -310,8 +176,8 @@ def pick_line(lang: str, mood: str, info: dict, t: int, cycle: int, extras: tupl
     def needs(s: str) -> set:
         return {f for _, f, _, _ in string.Formatter().parse(s) if f}
 
-    table = LINES.get(lang, LINES["en"])
-    base = [l for l in table[mood] if needs(l) <= info.keys()]
+    table = char.line_table(lang)
+    base = [l for l in table.get(mood, ()) if needs(l) <= info.keys()]
     nags = [l for key in extras for l in table.get(key, ()) if needs(l) <= info.keys()]
     if not base and not nags:
         return ""
@@ -342,6 +208,7 @@ def draw_gauge(cv: Canvas, x: int, y: int, g: Gauge, poked: bool) -> None:
 
 
 def render_buddy(
+    char: Character,
     gauges: tuple[Gauge, Gauge],
     mood: str,
     target_hi: bool,
@@ -353,16 +220,16 @@ def render_buddy(
     extras: tuple = (),
     ctx: Optional[float] = None,
 ) -> Canvas:
-    x_max, gx = layout(width)
-    frames = timeline(mood, x_max, target_hi)
+    x_max, gx = layout(width, char.width)
+    frames = timeline(char, mood, x_max, target_hi)
     sprite, x, poked = frames[t % len(frames)]
 
-    cv = Canvas(width, ROWS)
-    cv.sprite(x, sprite)
+    cv = Canvas(width, max(char.rows, 4))
+    cv.sprite(x, sprite, char.palette)
 
     info = {k: v for k, v in (info or {}).items() if v}
-    line = pick_line(lang, line_mood or mood, info, t, len(frames), extras)
-    cv.text(x + SPRITE_W, 0, "╭ " + line, TEXT)
+    line = pick_line(char, lang, line_mood or mood, info, t, len(frames), extras)
+    cv.text(x + char.width, 0, "╭ " + line, TEXT)
 
     draw_gauge(cv, gx, 1, gauges[0], poked and target_hi)
     draw_gauge(cv, gx, 2, gauges[1], poked and not target_hi)

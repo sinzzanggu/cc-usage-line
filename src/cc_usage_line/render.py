@@ -183,10 +183,14 @@ REST_2H, REST_4H = 2 * 3600, 4 * 3600
 
 
 def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets: bool,
-                       extras_in: Optional[dict] = None, st: Optional[dict] = None) -> str:
+                       extras_in: Optional[dict] = None, st: Optional[dict] = None,
+                       character: Optional[str] = None) -> str:
     from .buddy import DIM as B_DIM
     from .buddy import Gauge, mood_for, render_buddy
     from . import state as S
+    from . import characters
+
+    char = characters.load(character or characters.DEFAULT)
 
     extras_in = extras_in or {}
     st = st if st is not None else {}
@@ -254,7 +258,7 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
     if flag:
         mood, line_mood, nags = flag, None, []
 
-    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood,
+    cv = render_buddy(char, tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood,
                       tuple(nags), ctx)
     return "\n".join(cv.to_ansi())
 
@@ -279,6 +283,7 @@ def render(
     use_state: bool = True,
     state_path=None,
     demo_state: Optional[dict] = None,
+    character: Optional[str] = None,
 ) -> str:
     """stdin 원문을 받아 상태줄 문자열을 돌려준다. 어떤 입력에도 예외를 던지지 않는다."""
     now = time.time() if now is None else now
@@ -296,7 +301,7 @@ def render(
             st = S.load(state_path) if use_state else (demo_state or {})
             if use_state and S.record_samples(st, {k: w.used for k, w in windows.items()}, now):
                 S.save(st, state_path)
-            return render_buddy_lines(windows, now, width, lang, resets, extract_extras(data), st)
+            return render_buddy_lines(windows, now, width, lang, resets, extract_extras(data), st, character)
         except Exception:
             pass  # 버디가 실패해도 사용량 표시는 계속 나와야 한다
     if not windows:

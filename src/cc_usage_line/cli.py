@@ -19,6 +19,7 @@ def add_display_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--no-color", action="store_true", help="ANSI 색상 끄기")
     p.add_argument("--buddy", action="store_true", help="게이지를 지팡이로 톡톡 치며 한마디하는 도트 할아버지 (4줄, 트루컬러)")
     p.add_argument("--lang", choices=("ko", "en"), help="버디 멘트 언어 (기본: LANG 환경변수로 자동)")
+    p.add_argument("--character", metavar="NAME", help="버디 캐릭터 (기본: grandpa). `cc-usage-line characters` 로 목록")
 
 
 def display_flags(args: argparse.Namespace) -> list[str]:
@@ -28,6 +29,8 @@ def display_flags(args: argparse.Namespace) -> list[str]:
     ) if on]
     if args.lang:
         flags += ["--lang", args.lang]
+    if args.character:
+        flags += ["--character", args.character]
     return flags
 
 
@@ -102,11 +105,20 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub.add_parser("uninstall", help="statusLine 등록 해제 (감쌌던 경우 원래대로 복원)")
     p_demo = sub.add_parser("demo", help="터미널에서 버디 애니메이션 미리보기 (Ctrl+C로 종료)")
     p_demo.add_argument("--lang", choices=("ko", "en"))
+    p_demo.add_argument("--character", metavar="NAME")
+    sub.add_parser("characters", help="쓸 수 있는 캐릭터 목록")
     p_demo.add_argument("--seconds", type=int, default=0, help="이 시간 뒤 자동 종료 (0 = 계속)")
     p_hook = sub.add_parser("hook", help="(Claude Code hook이 호출) 세션 상태 기록")
     p_hook.add_argument("action", choices=("waiting", "idle", "clear"))
 
     args = parser.parse_args(argv)
+
+    if getattr(args, "character", None) and args.cmd in ("install", "demo"):
+        from . import characters
+        if args.character not in characters.available():
+            print(f"오류: 캐릭터 '{args.character}' 이(가) 없습니다. 있는 것: {', '.join(characters.available())}",
+                  file=sys.stderr)
+            return 1
 
     if args.cmd == "install":
         return _run(lambda: install(flags=display_flags(args), force=args.force, wrap=args.wrap, hooks=args.hooks))
@@ -115,7 +127,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.cmd == "uninstall":
         return _run(uninstall)
     if args.cmd == "demo":
-        return demo(args.lang or detect_lang(), args.seconds)
+        return demo(args.lang or detect_lang(), args.seconds, args.character)
+    if args.cmd == "characters":
+        return list_characters(args.lang or detect_lang())
 
     if sys.stdin.isatty():
         parser.print_help()
@@ -125,6 +139,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     ours = render(
         raw, use_color=not args.no_color, resets=args.resets, pace=args.pace,
         buddy=args.buddy, width=term_width(), lang=args.lang or detect_lang(),
+        character=args.character,
     )
     if args.wrap:
         ours = combine(run_wrapped(args.wrap, raw), ours)
@@ -164,7 +179,17 @@ DEMO_SCENES = (  # (5h 사용률, 5h 창 경과 비율, 7d 사용률, ctx%, 세�
 )
 
 
-def demo(lang: str, seconds: int = 0) -> int:
+def list_characters(lang: str) -> int:
+    from . import characters
+    for name in characters.available():
+        c = characters.load(name)
+        display = c.display.get(lang) or c.display.get("en") or name
+        by = f"  by {c.author}" if c.author else ""
+        print(f"{name:<12} {display}{by}" + ("   (기본)" if name == characters.DEFAULT else ""))
+    return 0
+
+
+def demo(lang: str, seconds: int = 0, character: Optional[str] = None) -> int:
     """가짜 사용량으로 상태별 장면을 돌려가며, Claude Code처럼 매초 다시 그린다."""
     import json
     import time
@@ -186,7 +211,7 @@ def demo(lang: str, seconds: int = 0) -> int:
             st = {"sessions": {"demo": {flag: now}}} if flag else {}
             out = render(json.dumps(payload), resets=True, buddy=True,
                          width=max(term_width_real(), 50), lang=lang, now=now,
-                         use_state=False, demo_state=st)
+                         use_state=False, demo_state=st, character=character)
             lines = out.split("\n")
             # 이전 프레임 위로 커서를 올려 제자리에 다시 그린다
             sys.stdout.write("\033[%dA" % drawn if drawn else "")

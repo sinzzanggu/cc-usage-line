@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from cc_usage_line import characters  # noqa: E402
 from cc_usage_line.buddy import DIM, GREEN, RED, YELLOW, Gauge, render_buddy, timeline, layout  # noqa: E402
 
 # 미리보기에선 멘트에 들어갈 값을 고정해서 보여준다
@@ -71,14 +72,16 @@ def main():
     ap.add_argument("--width", type=int, default=64)
     ap.add_argument("-o", "--out", default="buddy.gif")
     ap.add_argument("--scale", type=int, default=2)
+    ap.add_argument("--character", default=characters.DEFAULT)
     a = ap.parse_args()
+    ch = characters.load(a.character)
     font = ImageFont.truetype(a.font, 15, index=a.font_index)
 
-    x_max, _ = layout(a.width)
-    longest = max(len(timeline(m, x_max, hi)) for m, _, hi, _, _ in SCENES)
+    x_max, _ = layout(a.width, ch.width)
+    longest = max(len(timeline(ch, m, x_max, hi)) for m, _, hi, _, _ in SCENES)
     frames = []
     for t in range(longest):
-        panels = [draw(render_buddy(g, m, hi, t, a.width, a.lang, INFO.get(m, {}), None, ex, ctx), font)
+        panels = [draw(render_buddy(ch, g, m, hi, t, a.width, a.lang, INFO.get(m, {}), None, ex, ctx), font)
                   for m, g, hi, ex, ctx in SCENES]
         gap = 10
         img = Image.new("RGB", (panels[0].width + 20, sum(p.height for p in panels) + gap * (len(panels) + 1)), (20, 20, 30))

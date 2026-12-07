@@ -1,10 +1,13 @@
 import json
 import re
 
-from cc_usage_line.buddy import (
-    GREEN, RED, SPRITE_H, SPRITE_W, Canvas, Gauge, layout, mood_for, render_buddy, text_width, timeline,
-)
+import pytest
+
+from cc_usage_line import characters
+from cc_usage_line.buddy import GREEN, RED, Canvas, Gauge, layout, mood_for, pick_line, render_buddy, text_width, timeline
 from cc_usage_line.render import render
+
+CH = characters.load("grandpa")
 
 NOW = 1_900_000_000.0
 H = 3600
@@ -24,13 +27,30 @@ def payload(five=None, seven=None, five_reset=None, seven_reset=None):
     return json.dumps({"rate_limits": rl})
 
 
-def test_sprites_are_well_formed():
-    from cc_usage_line import buddy
-    for name in ("STAND", "STEP", "POKE_HI", "POKE_LO", "SWEAT", "ANGRY", "DOZE", "NOD"):
-        s = getattr(buddy, name)
-        assert len(s) == SPRITE_H, name
-        assert all(len(r) == SPRITE_W for r in s), name
-        assert set("".join(s)) <= set(buddy.PALETTE) | {"."}, name
+def test_grandpa_pack_loads_and_is_well_formed():
+    assert CH.width == 10 and CH.height == 8 and CH.rows == 4
+    for name in ("stand", "step", "poke_hi", "poke_lo", "sweat", "angry", "doze", "nod"):
+        assert name in CH.sprites
+    assert "ko" in CH.lines and "en" in CH.lines
+    assert characters.available() == ["grandpa"]
+
+
+def test_broken_pack_is_rejected(tmp_path, monkeypatch):
+    import json
+    d = tmp_path / "bad"
+    d.mkdir()
+    (d / "character.json").write_text(json.dumps({"size": [4, 2], "palette": {"X": [1, 2, 3]},
+        "scenes": {m: [["stand", "home"]] for m in characters.MOODS}}))
+    for n in ("stand", "step", "poke_hi"):
+        (d / f"{n}.txt").write_text("XXXX\nXXXX\n")
+    monkeypatch.setattr(characters.resources, "files", lambda _: tmp_path)
+    with pytest.raises(characters.CharacterError, match="poke_lo"):
+        characters.load("bad")
+    (d / "poke_lo.txt").write_text("XXQX\nXXXX\n")  # 팔레트에 없는 글자
+    with pytest.raises(characters.CharacterError, match="팔레트"):
+        characters.load("bad")
+    with pytest.raises(characters.CharacterError, match="찾을 수"):
+        characters.load("nope")
 
 
 def test_moods():
@@ -44,11 +64,10 @@ def test_moods():
 
 def test_poke_lands_next_to_gauge():
     """지팡이 끝이 게이지 바로 왼쪽 칸에 닿아야 한다."""
-    from cc_usage_line.buddy import POKE_HI, POKE_LO
-    x_max, gx = layout(80)
-    for sprite, row in ((POKE_HI, 1), (POKE_LO, 2)):
+    x_max, gx = layout(80, CH.width)
+    for name, row in (("poke_hi", 1), ("poke_lo", 2)):
         cv = Canvas(80, 4)
-        cv.sprite(x_max, sprite)
+        cv.sprite(x_max, CH.sprite(name), CH.palette)
         assert cv.cells[row][gx - 1].ch in "▀▄", row
 
 
@@ -62,17 +81,17 @@ def test_wide_chars_take_two_cells():
 def test_canvas_never_overflows_width():
     for width in (50, 64, 80, 120):
         for mood in ("calm", "worry", "panic", "empty", "sleep"):
-            x_max, _ = layout(width)
-            for t in range(len(timeline(mood, x_max, True))):
+            x_max, _ = layout(width, CH.width)
+            for t in range(len(timeline(CH, mood, x_max, True))):
                 g = (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 100, RED, "Wed 09:00"))
-                cv = render_buddy(g, mood, True, t, width, "ko", {"reset": "Wed 09:00", "gap": "1일 23시간", "proj": "99"})
+                cv = render_buddy(CH, g, mood, True, t, width, "ko", {"reset": "Wed 09:00", "gap": "1일 23시간", "proj": "99"})
                 for line in cv.to_ansi():
                     assert text_width(visible(line)) <= width
 
 
 def test_walk_cycle_moves_then_pokes():
-    x_max, _ = layout(80)
-    frames = timeline("calm", x_max, True)
+    x_max, _ = layout(80, CH.width)
+    frames = timeline(CH, "calm", x_max, True)
     xs = [x for _, x, _ in frames]
     assert xs[0] == 0 and max(xs) == x_max and xs[-1] == 0
     assert any(poked for _, _, poked in frames)
@@ -130,7 +149,6 @@ def test_barely_over_is_tight_not_panic():
 
 
 def test_proj_line_never_says_over_100():
-    from cc_usage_line.buddy import LINES  # noqa: F401
     raw = payload(five=39.5, five_reset=NOW + 3 * H + 3 * 60)
     for dt in range(0, 40):
         assert "리셋 땐 10" not in render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")
@@ -154,16 +172,15 @@ def test_fmt_duration():
 
 
 def test_lines_without_values_are_skipped():
-    from cc_usage_line.buddy import pick_line
     for t in range(100):
-        line = pick_line("ko", "panic", {}, t, 2)
+        line = pick_line(CH, "ko", "panic", {}, t, 2)
         assert "{" not in line and line
-    assert "1시간" in pick_line("ko", "panic", {"gap": "1시간"}, 0, 2)
+    assert "1시간" in pick_line(CH, "ko", "panic", {"gap": "1시간"}, 0, 2)
 
 
 def test_line_holds_for_a_while_in_short_cycles():
-    from cc_usage_line.buddy import LINE_HOLD, pick_line
-    first = [pick_line("ko", "panic", {"gap": "1시간"}, t, 2) for t in range(LINE_HOLD)]
+    from cc_usage_line.buddy import LINE_HOLD
+    first = [pick_line(CH, "ko", "panic", {"gap": "1시간"}, t, 2) for t in range(LINE_HOLD)]
     assert len(set(first)) == 1
 
 
@@ -176,15 +193,21 @@ def test_empty_line_says_when_it_resets():
 def test_leading_space_survives_js_trim():
     """JS String.prototype.trim()이 지우는 공백(U+00A0 포함)으로 줄이 시작하면 안 된다."""
     js_whitespace = " \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
-    x_max, _ = layout(80)
+    x_max, _ = layout(80, CH.width)
     for t in range(30):
         g = (Gauge("5h", 30, GREEN, "2h"), Gauge("7d", 20, GREEN, "Fri"))
-        lines = render_buddy(g, "calm", True, t, 80, "ko").to_ansi()
+        lines = render_buddy(CH, g, "calm", True, t, 80, "ko").to_ansi()
         for line in lines:
             assert line[0] not in js_whitespace
         # 걷는 동안 할아버지 위치(첫 그림 칸)가 실제로 바뀌어야 한다
     xs = set()
     for t in range(30):
-        top = visible(render_buddy(g, "calm", True, t, 80, "ko").to_ansi()[1])
+        top = visible(render_buddy(CH, g, "calm", True, t, 80, "ko").to_ansi()[1])
         xs.add(len(top) - len(top.lstrip(" ")))
     assert len(xs) > 3, xs
+
+
+def test_unknown_character_falls_back_to_one_line():
+    raw = payload(30, 20)
+    out = render(raw, buddy=True, now=NOW, width=80, use_state=False, character="nope")
+    assert "\n" not in out and "5h" in visible(out)
