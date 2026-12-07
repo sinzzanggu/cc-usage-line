@@ -5,23 +5,37 @@ build-backend = "hatchling.build"
 [project]
 name = "cc-usage-line"
 version = "0.3.1"
-description = "Show Claude Code 5-hour and weekly limit usage in the status line. No network, no credentials."
+description = "A grumpy pixel grandpa in your Claude Code status line who pokes your 5h/weekly usage gauges. No network, no credentials."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = []
-keywords = ["claude", "claude-code", "statusline", "usage"]
+authors = [{ name = "sinzzanggu" }]
+keywords = ["claude", "claude-code", "statusline", "status-line", "usage", "rate-limit", "pixel-art", "cli"]
 classifiers = [
+  "Development Status :: 4 - Beta",
   "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
-  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Utilities",
 ]
 
 [project.urls]
+Homepage = "https://github.com/sinzzanggu/cc-usage-line"
 Repository = "https://github.com/sinzzanggu/cc-usage-line"
+Issues = "https://github.com/sinzzanggu/cc-usage-line/issues"
 
 [project.scripts]
 cc-usage-line = "cc_usage_line.cli:main"
+
+[tool.hatch.build.targets.sdist]
+exclude = ["/docs", "/.github"]  # README 이미지는 GitHub 주소로 불러오므로 패키지에 넣지 않는다
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/cc_usage_line"]

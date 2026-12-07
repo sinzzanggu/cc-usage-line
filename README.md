@@ -1,21 +1,63 @@
 # cc-usage-line
 
+[![PyPI](https://img.shields.io/pypi/v/cc-usage-line)](https://pypi.org/project/cc-usage-line/)
 [![test](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml/badge.svg)](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/sinzzanggu/cc-usage-line/blob/main/LICENSE)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![No network](https://img.shields.io/badge/network-none-brightgreen)
 
-Claude Code 하단 상태줄에 **5시간 한도**와 **주간 한도** 사용률을 표시합니다.
+**Claude Code 상태줄에 사는 잔소리 할아버지.** 5시간·주간 한도 게이지를 지팡이로 톡톡 치면서, 이 속도면 언제 바닥나는지 알려줍니다.
 
-![demo](docs/demo.svg)
+> A grumpy pixel grandpa who lives in your Claude Code status line, pokes your 5-hour and weekly usage gauges with his cane, and tells you when you're about to run dry. No network, no credentials.
 
-> Shows Claude Code's 5-hour and weekly plan usage in the status line. No network calls, no credential access.
+![buddy](https://raw.githubusercontent.com/sinzzanggu/cc-usage-line/main/docs/buddy.gif)
+
+## 바로 구경하기
+
+설치하지 않고 터미널에서 바로 돌려볼 수 있습니다. 상태별 장면이 15초마다 바뀌고, Ctrl+C로 끝납니다.
+
+```bash
+uvx cc-usage-line demo --lang ko
+```
+
+## 설치
+
+[uv](https://docs.astral.sh/uv/)가 필요합니다.
+
+```bash
+uv tool install cc-usage-line
+cc-usage-line install --buddy --resets --lang ko   # 할아버지와 함께
+cc-usage-line install --resets --pace              # 한 줄로 간단하게
+```
+
+<details>
+<summary>GitHub 최신 코드로 설치하기</summary>
+
+```bash
+uv tool install git+https://github.com/sinzzanggu/cc-usage-line
+```
+</details>
+
+이미 다른 상태줄을 쓰고 있다면 `--wrap`을 붙이세요. 기존 상태줄 출력 뒤에 사용량이 붙습니다.
+
+```bash
+cc-usage-line install --wrap --buddy --resets --lang ko
+```
+
+`install`이 하는 일:
+
+- `~/.claude/settings.json`에 `statusLine` 항목만 추가합니다. 다른 키는 건드리지 않습니다.
+- 수정 전에 `settings.json.bak-<시각>` 백업을 남깁니다.
+- 실행 파일의 절대경로를 넣습니다. IDE처럼 `PATH`에 `~/.local/bin`이 없는 환경에서도 동작합니다.
+- 다른 statusLine이 이미 있으면 멈추고 `--wrap` 또는 `--force` 중 하나를 고르게 합니다.
+- JSON이 깨져 있으면 아무것도 쓰지 않습니다.
+- 옵션을 바꾸고 싶으면 `install`을 다시 실행하면 됩니다. 감싸고 있던 명령은 유지됩니다.
+
+`CLAUDE_CONFIG_DIR` 환경변수가 설정되어 있으면 그 경로를 사용합니다.
 
 ## 🧓 버디 모드
 
-`--buddy`를 켜면 도트 할아버지가 상태줄을 돌아다니다가, 더 위험한 쪽 게이지를 지팡이로 톡톡 치면서 한마디합니다.
-
-![buddy](docs/buddy.gif)
+할아버지는 사용량을 쓰는 **속도**를 보고 기분이 바뀝니다. 5h와 7d 중 더 위험한 쪽 게이지를 골라 지팡이로 칩니다.
 
 | 상태 | 할아버지 |
 |---|---|
@@ -24,16 +66,6 @@ Claude Code 하단 상태줄에 **5시간 한도**와 **주간 한도** 사용�
 | 위험 (예상 110% 이상) | 게이지 옆에서 지팡이를 휘두르며 "이 속도면 리셋보다 1시간 10분 먼저 바닥나!" |
 | 소진 (99% 이상) | 게이지 옆에 주저앉아 꾸벅꾸벅, "다 썼구먼… 리셋은 42분 뒤" |
 | 대기 (데이터 없음) | 드르렁… zzZ |
-
-```bash
-cc-usage-line install --buddy --resets
-```
-
-설치 전에 터미널에서 먼저 구경해 볼 수 있습니다 (상태별 장면이 15초마다 바뀝니다, Ctrl+C로 종료):
-
-```bash
-cc-usage-line demo --lang ko
-```
 
 - 바닥나는 시점은 지금까지의 평균 속도(사용률 ÷ 지난 시간)로 계산하고, **리셋보다 얼마나 먼저** 바닥나는지로 말합니다. 예상치가 100%를 조금 넘는 정도(110% 미만)는 오차 범위로 보고 "위험"이 아닌 "주의"로 다룹니다.
 - 버디 모드에서는 **막대 색도 할아버지와 같은 기준(쓰는 속도)**을 따릅니다. 30%만 썼어도 속도가 빠르면 노랗게 됩니다. 숫자는 실제 사용률 그대로입니다.
@@ -49,6 +81,12 @@ cc-usage-line demo --lang ko
 > cc-usage-line install --buddy --resets --lang ko
 > ```
 
+## 한 줄 모드
+
+할아버지 없이 숫자만 간단히 볼 수도 있습니다.
+
+![demo](https://raw.githubusercontent.com/sinzzanggu/cc-usage-line/main/docs/demo.svg)
+
 ## 왜 만들었나
 
 비슷한 도구 중에는 `~/.claude/.credentials.json`의 OAuth 토큰을 읽어 API를 직접 호출하거나, 토큰을 갱신해 파일에 다시 쓰는 것들이 있습니다.
@@ -58,32 +96,6 @@ cc-usage-line은 **Claude Code가 상태줄 스크립트에 stdin으로 넘겨�
 - 인증 파일 접근 없음
 - 외부 의존성 없음 (표준 라이브러리만 사용)
 - 추가 사용량이나 과금 없음
-
-## 설치
-
-[uv](https://docs.astral.sh/uv/)가 필요합니다.
-
-```bash
-uv tool install git+https://github.com/sinzzanggu/cc-usage-line
-cc-usage-line install --resets --pace
-```
-
-이미 다른 상태줄을 쓰고 있다면 `--wrap`을 붙이세요. 기존 상태줄 출력 뒤에 사용량이 붙습니다.
-
-```bash
-cc-usage-line install --wrap --resets --pace
-```
-
-`install`이 하는 일:
-
-- `~/.claude/settings.json`에 `statusLine` 항목만 추가합니다. 다른 키는 건드리지 않습니다.
-- 수정 전에 `settings.json.bak-<시각>` 백업을 남깁니다.
-- 실행 파일의 절대경로를 넣습니다. IDE처럼 `PATH`에 `~/.local/bin`이 없는 환경에서도 동작합니다.
-- 다른 statusLine이 이미 있으면 멈추고 `--wrap` 또는 `--force` 중 하나를 고르게 합니다.
-- JSON이 깨져 있으면 아무것도 쓰지 않습니다.
-- 옵션을 바꾸고 싶으면 `install`을 다시 실행하면 됩니다. 감싸고 있던 명령은 유지됩니다.
-
-`CLAUDE_CONFIG_DIR` 환경변수가 설정되어 있으면 그 경로를 사용합니다.
 
 ## 옵션
 
@@ -139,7 +151,7 @@ uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o do
 
 1. PyPI → Publishing → *Add a new pending publisher*: 프로젝트 `cc-usage-line`, 저장소 `sinzzanggu/cc-usage-line`, 워크플로 `publish.yml`, 환경 `pypi`
 2. GitHub 저장소 Settings → Environments → `pypi` 생성
-3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.2.0 && git push origin v0.2.0`
+3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.3.1 && git push origin v0.3.1`
 
 ## License
 
