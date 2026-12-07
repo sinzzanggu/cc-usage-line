@@ -100,3 +100,13 @@ def test_buddy_falls_back_when_narrow_or_no_color():
 def test_buddy_handles_garbage():
     for raw in ["", "not json", '{"rate_limits": {"five_hour": {"used_percentage": "x"}}}']:
         assert isinstance(render(raw, buddy=True, now=NOW, width=80), str)
+
+
+def test_buddy_bar_color_follows_pace_not_absolute():
+    # 5시간 창의 1시간만 지났는데 30% 사용 → 예상 150% → 위험(빨강), 숫자는 30% 그대로
+    raw = payload(five=30, five_reset=NOW + 4 * H)
+    out = render(raw, buddy=True, now=NOW, width=80, lang="ko")
+    gauge_line = out.split("\n")[1]
+    assert re.search(r"38;2;243;139;168m5h\xa0█", gauge_line)  # 빨간 막대
+    assert "166;227;161" not in gauge_line                       # 초록 아님
+    assert "30%" in visible(gauge_line)

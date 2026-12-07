@@ -129,8 +129,9 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
             gauges.append(Gauge(label, None, B_DIM))
             continue
         note = RESET_FORMAT[label](w.resets_at, now) if (resets and w.resets_at) else ""
-        gauges.append(Gauge(label, w.used, _RGB[color_for(w.used)], note))
         moods[label] = mood_for(w.projected(now), w.used)
+        # 버디 모드에선 막대 색도 할아버지와 같은 기준(쓰는 속도)으로 맞춘다
+        gauges.append(Gauge(label, w.used, MOOD_COLOR[moods[label]], note))
 
     if moods:
         worst = max(moods, key=lambda k: MOOD_RANK[moods[k]])
@@ -144,7 +145,12 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
     return "\n".join(cv.to_ansi())
 
 
-_RGB = {GREEN: (166, 227, 161), YELLOW: (249, 226, 175), RED: (243, 139, 168)}
+MOOD_COLOR = {
+    "calm": (166, 227, 161),   # 초록
+    "worry": (249, 226, 175),  # 노랑
+    "panic": (243, 139, 168),  # 빨강
+    "empty": (243, 139, 168),
+}
 
 
 def render(
