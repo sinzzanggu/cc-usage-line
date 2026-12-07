@@ -2,27 +2,38 @@ import json
 
 import pytest
 
-from cc_usage_line.settings import COMMAND, SettingsError, install, uninstall
+from cc_usage_line.settings import SettingsError, install, is_ours, uninstall, wrapped_command
+
+EXE = "/home/u/.local/bin/cc-usage-line"
 
 
 def read(p):
     return json.loads(p.read_text(encoding="utf-8"))
 
 
-def test_install_creates_file(tmp_path):
+def cmd(p):
+    return read(p)["statusLine"]["command"]
+
+
+def test_install_creates_file_with_absolute_path(tmp_path):
     p = tmp_path / ".claude" / "settings.json"
-    install(p)
-    assert read(p)["statusLine"]["command"] == COMMAND
+    install(p, exe=EXE)
+    assert cmd(p) == EXE
+
+
+def test_install_with_flags(tmp_path):
+    p = tmp_path / "settings.json"
+    install(p, flags=["--resets", "--pace"], exe=EXE)
+    assert cmd(p) == f"{EXE} --resets --pace"
 
 
 def test_install_keeps_other_keys_and_backs_up(tmp_path):
     p = tmp_path / "settings.json"
     p.write_text(json.dumps({"model": "opus", "permissions": {"allow": ["Bash(ls)"]}}))
-    install(p)
+    install(p, exe=EXE)
     data = read(p)
     assert data["model"] == "opus"
     assert data["permissions"] == {"allow": ["Bash(ls)"]}
-    assert data["statusLine"]["command"] == COMMAND
     assert len(list(tmp_path.glob("settings.json.bak-*"))) == 1
 
 
@@ -31,24 +42,79 @@ def test_install_refuses_to_overwrite_other_statusline(tmp_path):
     original = {"statusLine": {"type": "command", "command": "my-script.sh"}}
     p.write_text(json.dumps(original))
     with pytest.raises(SettingsError):
-        install(p)
+        install(p, exe=EXE)
     assert read(p) == original
-    install(p, force=True)
-    assert read(p)["statusLine"]["command"] == COMMAND
+    install(p, force=True, exe=EXE)
+    assert cmd(p) == EXE
 
 
 def test_install_refuses_broken_json(tmp_path):
     p = tmp_path / "settings.json"
     p.write_text("{ broken")
     with pytest.raises(SettingsError):
-        install(p)
+        install(p, exe=EXE)
     assert p.read_text() == "{ broken"
 
 
 def test_install_is_idempotent(tmp_path):
     p = tmp_path / "settings.json"
-    install(p)
-    assert "이미" in install(p)
+    install(p, exe=EXE)
+    assert "이미" in install(p, exe=EXE)
+
+
+def test_upgrade_from_v01_bare_command(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"statusLine": {"type": "command", "command": "cc-usage-line", "padding": 0}}))
+    install(p, flags=["--pace"], exe=EXE)  # --force 없이도 우리 것이면 갱신
+    assert cmd(p) == f"{EXE} --pace"
+
+
+def test_wrap_and_restore(tmp_path):
+    p = tmp_path / "settings.json"
+    original = {"type": "command", "command": "python3 ~/.claude/statusline.py", "padding": 1}
+    p.write_text(json.dumps({"model": "opus", "statusLine": original}))
+
+    install(p, wrap=True, flags=["--resets"], exe=EXE)
+    sl = read(p)["statusLine"]
+    assert sl["padding"] == 1
+    assert is_ours(sl["command"])
+    assert wrapped_command(sl["command"]) == original["command"]
+
+    # 옵션만 바꿔 재설치해도 감싼 명령은 유지
+    install(p, flags=["--pace"], exe=EXE)
+    assert wrapped_command(cmd(p)) == original["command"]
+    assert "--pace" in cmd(p)
+
+    uninstall(p)
+    assert read(p) == {"model": "opus", "statusLine": original}
+
+
+def test_wrap_with_quotes_in_original(tmp_path):
+    p = tmp_path / "settings.json"
+    weird = "bash -c 'echo \"hi there\"'"
+    p.write_text(json.dumps({"statusLine": {"type": "command", "command": weird}}))
+    install(p, wrap=True, exe=EXE)
+    assert wrapped_command(cmd(p)) == weird
+
+
+def test_exe_path_with_spaces(tmp_path):
+    p = tmp_path / "settings.json"
+    exe = "C:/Users/My Name/.local/bin/cc-usage-line.exe"
+    install(p, wrap=False, exe=exe, flags=["--pace"])
+    assert is_ours(cmd(p))
+    uninstall(p)
+    assert "statusLine" not in read(p)
+
+
+def test_backups_never_overwrite_each_other(tmp_path):
+    p = tmp_path / "settings.json"
+    p.write_text(json.dumps({"statusLine": {"command": "first"}}))
+    install(p, wrap=True, exe=EXE)
+    uninstall(p)
+    install(p, wrap=True, exe=EXE)
+    backups = sorted(tmp_path.glob("settings.json.bak-*"))
+    assert len(backups) == 3
+    assert json.loads(backups[0].read_text()) == {"statusLine": {"command": "first"}}
 
 
 def test_uninstall_only_removes_ours(tmp_path):
@@ -57,6 +123,6 @@ def test_uninstall_only_removes_ours(tmp_path):
     uninstall(p)
     assert read(p)["statusLine"] == {"command": "other"}
 
-    install(p, force=True)
+    install(p, force=True, exe=EXE)
     uninstall(p)
     assert read(p) == {"model": "opus"}

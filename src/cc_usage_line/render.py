@@ -5,12 +5,45 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Optional
 
 GREEN, YELLOW, RED, DIM, RESET = "\033[32m", "\033[33m", "\033[31m", "\033[2m", "\033[0m"
+WEEKDAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
-WINDOWS = (("5h", "five_hour"), ("7d", "seven_day"))
+# (표시 이름, JSON 키, 창 길이(초))
+WINDOWS = (
+    ("5h", "five_hour", 5 * 3600),
+    ("7d", "seven_day", 7 * 86400),
+)
 WAITING = "5h -- │ 7d --"
+
+# 창이 이만큼도 안 지났으면 페이스 예측이 너무 흔들려서 표시하지 않는다
+MIN_ELAPSED_FOR_PACE = 0.05
+
+
+@dataclass
+class Window:
+    label: str
+    used: float                     # 0~100
+    resets_at: Optional[float]      # Unix epoch 초
+    length: int                     # 창 길이(초)
+
+    def elapsed_fraction(self, now: float) -> Optional[float]:
+        """창이 얼마나 지났는지 0~1. 리셋 시각을 모르면 None."""
+        if self.resets_at is None:
+            return None
+        left = self.resets_at - now
+        return min(max(1 - left / self.length, 0.0), 1.0)
+
+    def projected(self, now: float) -> Optional[float]:
+        """지금 속도를 유지하면 창이 끝날 때 몇 %가 될지."""
+        frac = self.elapsed_fraction(now)
+        if frac is None or frac < MIN_ELAPSED_FOR_PACE:
+            return None
+        return self.used / frac
 
 
 def color_for(pct: float) -> str:
@@ -22,45 +55,102 @@ def color_for(pct: float) -> str:
     return RED
 
 
-def extract(data: Any) -> dict[str, float]:
-    """rate_limits에서 {'5h': 34.0, '7d': 15.0} 형태로 꺼낸다. 없는 창은 빠진다."""
+def pace_marker(projected: float) -> str:
+    """예상 최종 사용률: 80% 미만 🟢, 100% 미만 🟡, 한도 초과 예상 🔴."""
+    if projected < 80:
+        return "🟢"
+    if projected < 100:
+        return "🟡"
+    return "🔴"
+
+
+def to_epoch(v: Any) -> Optional[float]:
+    """resets_at은 보통 Unix epoch(숫자)지만 ISO 문자열이 와도 처리한다."""
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def fmt_remaining(epoch: float, now: float) -> str:
+    """5시간 창용: 리셋까지 남은 시간 '1h26m'."""
+    sec = int(epoch - now)
+    if sec <= 0:
+        return "now"
+    h, m = divmod(sec // 60, 60)
+    return f"{h}h{m:02d}m" if h else f"{m}m"
+
+
+def fmt_weekday(epoch: float, now: float) -> str:
+    """7일 창용: 리셋 요일과 시각 'Thu 08:00' (로컬 시간대)."""
+    t = datetime.fromtimestamp(epoch)
+    return f"{WEEKDAYS[t.weekday()]} {t:%H:%M}"
+
+
+RESET_FORMAT = {"5h": fmt_remaining, "7d": fmt_weekday}
+
+
+def extract(data: Any) -> dict[str, Window]:
+    """rate_limits에서 창별 데이터를 꺼낸다. 없거나 이상한 창은 빠진다."""
     if not isinstance(data, dict):
         return {}
     rl = data.get("rate_limits")
     if not isinstance(rl, dict):
         return {}
-    out: dict[str, float] = {}
-    for label, key in WINDOWS:
+    out: dict[str, Window] = {}
+    for label, key, length in WINDOWS:
         win = rl.get(key)
         if not isinstance(win, dict):
             continue
         try:
-            out[label] = float(win["used_percentage"])
+            used = float(win["used_percentage"])
         except (KeyError, TypeError, ValueError):
             continue
+        out[label] = Window(label, used, to_epoch(win.get("resets_at")), length)
     return out
 
 
-def render(raw: str, use_color: bool = True) -> str:
+def render(
+    raw: str,
+    use_color: bool = True,
+    resets: bool = False,
+    pace: bool = False,
+    now: Optional[float] = None,
+) -> str:
     """stdin 원문을 받아 상태줄 문자열을 돌려준다. 어떤 입력에도 예외를 던지지 않는다."""
+    now = time.time() if now is None else now
     try:
         data = json.loads(raw) if raw.strip() else {}
     except json.JSONDecodeError:
         data = {}
 
-    usage = extract(data)
-    if not usage:
+    windows = extract(data)
+    if not windows:
         # 세션의 첫 응답 전이거나, 구독(Pro/Max) 계정이 아니면 rate_limits가 비어 있다
         return f"{DIM}{WAITING}{RESET}" if use_color else WAITING
 
     parts = []
-    for label, _ in WINDOWS:
-        if label not in usage:
+    for label, _, _ in WINDOWS:
+        w = windows.get(label)
+        if w is None:
             parts.append(f"{label} --")
             continue
-        pct = usage[label]
-        text = f"{pct:.0f}%"
-        if use_color:
-            text = f"{color_for(pct)}{text}{RESET}"
-        parts.append(f"{label} {text}")
+
+        pct = f"{w.used:.0f}%"
+        s = f"{label} {color_for(w.used)}{pct}{RESET}" if use_color else f"{label} {pct}"
+
+        if pace:
+            proj = w.projected(now)
+            if proj is not None:
+                s += f" {pace_marker(proj)}"
+
+        if resets and w.resets_at is not None:
+            r = f"({RESET_FORMAT[label](w.resets_at, now)})"
+            s += f" {DIM}{r}{RESET}" if use_color else f" {r}"
+
+        parts.append(s)
     return " │ ".join(parts)

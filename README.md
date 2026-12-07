@@ -1,12 +1,13 @@
 # cc-usage-line
 
+[![test](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml/badge.svg)](https://github.com/sinzzanggu/cc-usage-line/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-blue)
+![No network](https://img.shields.io/badge/network-none-brightgreen)
+
 Claude Code 하단 상태줄에 **5시간 한도**와 **주간 한도** 사용률을 표시합니다.
 
-```
-5h 34% │ 7d 15%
-```
-
-색으로 상태를 알려줍니다. 50% 미만은 🟢 초록, 80% 미만은 🟡 노랑, 그 이상은 🔴 빨강입니다.
+![demo](docs/demo.svg)
 
 > Shows Claude Code's 5-hour and weekly plan usage in the status line. No network calls, no credential access.
 
@@ -26,41 +27,51 @@ cc-usage-line은 **Claude Code가 상태줄 스크립트에 stdin으로 넘겨�
 
 ```bash
 uv tool install git+https://github.com/sinzzanggu/cc-usage-line
-cc-usage-line install
+cc-usage-line install --resets --pace
 ```
 
-`install`은 `~/.claude/settings.json`에 `statusLine` 항목만 추가합니다.
+이미 다른 상태줄을 쓰고 있다면 `--wrap`을 붙이세요. 기존 상태줄 출력 뒤에 사용량이 붙습니다.
 
-- 기존 설정의 다른 키는 건드리지 않습니다.
+```bash
+cc-usage-line install --wrap --resets --pace
+```
+
+`install`이 하는 일:
+
+- `~/.claude/settings.json`에 `statusLine` 항목만 추가합니다. 다른 키는 건드리지 않습니다.
 - 수정 전에 `settings.json.bak-<시각>` 백업을 남깁니다.
-- 이미 다른 statusLine이 설정되어 있으면 덮어쓰지 않고 멈춥니다. 덮어쓰려면 `--force`를 붙이세요.
+- 실행 파일의 절대경로를 넣습니다. IDE처럼 `PATH`에 `~/.local/bin`이 없는 환경에서도 동작합니다.
+- 다른 statusLine이 이미 있으면 멈추고 `--wrap` 또는 `--force` 중 하나를 고르게 합니다.
 - JSON이 깨져 있으면 아무것도 쓰지 않습니다.
+- 옵션을 바꾸고 싶으면 `install`을 다시 실행하면 됩니다. 감싸고 있던 명령은 유지됩니다.
 
 `CLAUDE_CONFIG_DIR` 환경변수가 설정되어 있으면 그 경로를 사용합니다.
 
-### 수동 설정
+## 옵션
 
-`~/.claude/settings.json`:
+| 옵션 | 설명 |
+|---|---|
+| (없음) | `5h 30% │ 7d 22%` |
+| `--resets` | 5h는 리셋까지 남은 시간 `(2h29m)`, 7d는 리셋 요일·시각 `(Fri 03:01)` |
+| `--pace` | 지금 속도를 유지했을 때 창이 끝날 때의 예상 사용률. 🟢 80% 미만, 🟡 100% 미만, 🔴 한도 초과 예상 |
+| `--wrap CMD` | `CMD`를 같은 입력으로 실행하고, 그 출력 뒤에 사용량을 붙임 |
+| `--no-color` | 색상 끄기 |
 
-```json
-{
-  "statusLine": { "type": "command", "command": "cc-usage-line", "padding": 0 }
-}
-```
+사용률 숫자의 색은 절대값 기준입니다: 50% 미만 초록, 80% 미만 노랑, 그 이상 빨강.
+`--pace`는 창이 5% 이상 지난 뒤부터 표시됩니다. 막 시작한 창은 예측이 너무 흔들리기 때문입니다.
 
 ## 제거
 
 ```bash
-cc-usage-line uninstall      # settings.json에서 statusLine 제거 (cc-usage-line 것일 때만)
+cc-usage-line uninstall      # 감쌌던 경우 원래 상태줄로 복원, 아니면 statusLine 제거
 uv tool uninstall cc-usage-line
 ```
 
 ## 참고
 
 - 사용률은 **Pro/Max 구독 계정**에서만 제공되고, **세션의 첫 응답 이후**에 채워집니다. 그 전에는 `5h -- │ 7d --`로 표시됩니다.
-- 한쪽 창만 값이 있으면 다른 쪽은 `--`로 표시됩니다.
 - 일부 Claude Code 버전에서 `rate_limits`가 빠졌다는 보고가 있습니다. 계속 `--`만 보이면 `claude update`로 업데이트해 보세요.
-- 색을 끄려면 command를 `cc-usage-line --no-color`로 바꾸세요.
+- `--wrap`으로 감싼 명령이 3초 안에 끝나지 않으면 그 출력은 생략하고 사용량만 표시합니다.
 
 ## 직접 테스트
 
@@ -75,6 +86,14 @@ git clone https://github.com/sinzzanggu/cc-usage-line
 cd cc-usage-line
 uv run --with pytest pytest -q
 ```
+
+## 배포 (메인테이너용)
+
+`v*` 태그를 푸시하면 GitHub Actions가 테스트 후 PyPI에 배포합니다. 토큰 대신 [Trusted Publishing](https://docs.pypi.org/trusted-publishers/)을 씁니다.
+
+1. PyPI → Publishing → *Add a new pending publisher*: 프로젝트 `cc-usage-line`, 저장소 `sinzzanggu/cc-usage-line`, 워크플로 `publish.yml`, 환경 `pypi`
+2. GitHub 저장소 Settings → Environments → `pypi` 생성
+3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.2.0 && git push origin v0.2.0`
 
 ## License
 

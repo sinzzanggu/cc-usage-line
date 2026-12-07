@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="226" viewBox="0 0 760 226" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, 'DejaVu Sans Mono', monospace" font-size="15">
+  <rect width="760" height="226" rx="10" fill="#1e1e2e"/>
+  <circle cx="22" cy="20" r="6" fill="#f38ba8"/>
+  <circle cx="42" cy="20" r="6" fill="#f9e2af"/>
+  <circle cx="62" cy="20" r="6" fill="#a6e3a1"/>
+
+  <text x="24" y="66" fill="#7f849c" font-size="13"># 기본</text>
+  <text x="24" y="88" fill="#cdd6f4">5h <tspan fill="#a6e3a1">30%</tspan> │ 7d <tspan fill="#a6e3a1">22%</tspan></text>
+
+  <text x="24" y="124" fill="#7f849c" font-size="13"># --resets --pace</text>
+  <text x="24" y="146" fill="#cdd6f4">5h <tspan fill="#a6e3a1">30%</tspan> <tspan fill="#a6e3a1">●</tspan> <tspan fill="#7f849c">(2h29m)</tspan> │ 7d <tspan fill="#a6e3a1">22%</tspan> <tspan fill="#a6e3a1">●</tspan> <tspan fill="#7f849c">(Fri 03:01)</tspan></text>
+
+  <text x="24" y="182" fill="#7f849c" font-size="13"># --wrap 'my-statusline.sh'  (기존 상태줄 뒤에 붙이기)</text>
+  <text x="24" y="204" fill="#cdd6f4">main · Opus │ 5h <tspan fill="#f9e2af">62%</tspan> <tspan fill="#f38ba8">●</tspan> <tspan fill="#7f849c">(3h50m)</tspan> │ 7d <tspan fill="#f38ba8">81%</tspan> <tspan fill="#f9e2af">●</tspan> <tspan fill="#7f849c">(Wed 09:00)</tspan></text>
+</svg>

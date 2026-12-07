@@ -3,16 +3,19 @@
 - 기존 설정의 다른 키는 절대 건드리지 않는다.
 - 바꾸기 전에 settings.json.bak-<시각> 백업을 남긴다.
 - JSON이 깨져 있으면 아무것도 쓰지 않고 멈춘다.
+- 이미 다른 상태줄이 있으면 --wrap으로 감싸서 같이 쓰고, 제거할 때 원래대로 되돌린다.
 """
 from __future__ import annotations
 
 import json
 import os
+import shlex
 import shutil
 import time
 from pathlib import Path
+from typing import Optional, Sequence
 
-COMMAND = "cc-usage-line"
+NAME = "cc-usage-line"
 
 
 class SettingsError(Exception):
@@ -22,6 +25,48 @@ class SettingsError(Exception):
 def settings_path() -> Path:
     base = os.environ.get("CLAUDE_CONFIG_DIR")
     return (Path(base) if base else Path.home() / ".claude") / "settings.json"
+
+
+def executable() -> str:
+    """설치된 실행 파일의 절대경로. PATH에 ~/.local/bin이 없는 환경(IDE 등)에서도 실행되게."""
+    found = shutil.which(NAME)
+    if not found:
+        return NAME
+    # resolve()로 심볼릭 링크를 풀면 uv 내부 가상환경 경로가 박혀서 재설치 시 깨질 수 있다.
+    # ~/.local/bin 의 링크 경로를 그대로 쓴다.
+    # Windows 경로도 슬래시로 바꿔야 Claude Code가 쓰는 bash에서 그대로 동작한다
+    return Path(found).absolute().as_posix()
+
+
+def _split(command: str) -> list[str]:
+    try:
+        return shlex.split(command)
+    except ValueError:
+        return command.split()
+
+
+def is_ours(command: object) -> bool:
+    if not isinstance(command, str):
+        return False
+    tokens = _split(command)
+    return bool(tokens) and Path(tokens[0]).stem == NAME
+
+
+def wrapped_command(command: str) -> Optional[str]:
+    """우리 명령이 감싸고 있는 원래 상태줄 명령을 꺼낸다."""
+    tokens = _split(command)
+    if "--wrap" in tokens:
+        i = tokens.index("--wrap")
+        if i + 1 < len(tokens):
+            return tokens[i + 1]
+    return None
+
+
+def build_command(flags: Sequence[str] = (), wrap: Optional[str] = None, exe: Optional[str] = None) -> str:
+    parts = [shlex.quote(exe or executable()), *flags]
+    if wrap:
+        parts += ["--wrap", shlex.quote(wrap)]
+    return " ".join(parts)
 
 
 def _load(path: Path) -> dict:
@@ -39,10 +84,15 @@ def _load(path: Path) -> dict:
     return data
 
 
-def _backup(path: Path) -> Path | None:
+def _backup(path: Path) -> Optional[Path]:
     if not path.exists():
         return None
-    dest = path.with_name(f"{path.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+    stem = f"{path.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}"
+    dest = path.with_name(stem)
+    n = 1
+    while dest.exists():  # 같은 초에 두 번 바꿔도 이전 백업을 덮어쓰지 않게
+        dest = path.with_name(f"{stem}-{n}")
+        n += 1
     shutil.copy2(path, dest)
     return dest
 
@@ -54,36 +104,67 @@ def _write(path: Path, data: dict) -> None:
     os.replace(tmp, path)  # 중간에 끊겨도 반쯤 쓴 파일이 남지 않게
 
 
-def install(path: Path | None = None, force: bool = False) -> str:
+def _save(path: Path, data: dict, msg: str) -> str:
+    backup = _backup(path)
+    _write(path, data)
+    return msg + (f"\n백업: {backup}" if backup else "")
+
+
+def install(
+    path: Optional[Path] = None,
+    flags: Sequence[str] = (),
+    force: bool = False,
+    wrap: bool = False,
+    exe: Optional[str] = None,
+) -> str:
     path = path or settings_path()
     data = _load(path)
-    new = {"type": "command", "command": COMMAND, "padding": 0}
     current = data.get("statusLine")
+    cur_cmd = current.get("command") if isinstance(current, dict) else None
 
-    if current == new:
-        return "이미 설치되어 있습니다."
+    if isinstance(current, dict) and is_ours(cur_cmd):
+        # 우리 것을 다시 설치: 옵션만 갱신하고, 감싸던 명령은 유지
+        new = dict(current)
+        new["command"] = build_command(flags, wrapped_command(cur_cmd), exe)
+        if new == current:
+            return "이미 같은 설정으로 설치되어 있습니다."
+        data["statusLine"] = new
+        return _save(path, data, f"{path} 의 statusLine 옵션을 갱신했습니다.\n→ {new['command']}")
+
+    if current and wrap:
+        if not isinstance(cur_cmd, str) or not cur_cmd.strip():
+            raise SettingsError("기존 statusLine에 command가 없어서 감쌀 수 없습니다. --force를 사용하세요.")
+        new = dict(current)  # padding 등 기존 키 보존
+        new["command"] = build_command(flags, cur_cmd, exe)
+        data["statusLine"] = new
+        return _save(path, data, f"기존 상태줄 뒤에 사용량을 붙이도록 설정했습니다.\n→ {new['command']}")
+
     if current and not force:
         raise SettingsError(
             f"이미 다른 statusLine이 설정되어 있습니다: {json.dumps(current, ensure_ascii=False)}\n"
-            "덮어쓰려면 `cc-usage-line install --force` 를 실행하세요 (백업은 남습니다)."
+            "  같이 쓰려면:   cc-usage-line install --wrap\n"
+            "  덮어쓰려면:   cc-usage-line install --force   (백업은 남습니다)"
         )
 
-    backup = _backup(path)
+    new = {"type": "command", "command": build_command(flags, None, exe), "padding": 0}
     data["statusLine"] = new
-    _write(path, data)
-    msg = f"{path} 에 statusLine을 추가했습니다."
-    if backup:
-        msg += f"\n백업: {backup}"
-    return msg
+    return _save(path, data, f"{path} 에 statusLine을 추가했습니다.\n→ {new['command']}")
 
 
-def uninstall(path: Path | None = None) -> str:
+def uninstall(path: Optional[Path] = None) -> str:
     path = path or settings_path()
     data = _load(path)
     current = data.get("statusLine")
-    if not isinstance(current, dict) or current.get("command") != COMMAND:
+    cur_cmd = current.get("command") if isinstance(current, dict) else None
+    if not is_ours(cur_cmd):
         return "cc-usage-line 이 설정되어 있지 않아 아무것도 바꾸지 않았습니다."
-    backup = _backup(path)
+
+    original = wrapped_command(cur_cmd)
+    if original:
+        restored = dict(current)
+        restored["command"] = original
+        data["statusLine"] = restored
+        return _save(path, data, f"원래 상태줄로 되돌렸습니다.\n→ {original}")
+
     del data["statusLine"]
-    _write(path, data)
-    return f"{path} 에서 statusLine을 제거했습니다.\n백업: {backup}"
+    return _save(path, data, f"{path} 에서 statusLine을 제거했습니다.")
