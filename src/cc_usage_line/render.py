@@ -246,7 +246,10 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
             nags.append("ctx_full")
         elif ctx >= CTX_HIGH:
             nags.append("ctx_high")
-    dur = extras_in.get("duration")
+    # 실제 작업 시간: hook 기록(프롬프트 간격 30분 넘으면 리셋)이 있으면 그것, 없으면 세션 경과 시간
+    dur = S.work_duration(st, extras_in.get("session_id"), now)
+    if dur is None:
+        dur = extras_in.get("duration")
     if dur is not None:
         if dur >= REST_4H:
             nags.append("rest_4h")

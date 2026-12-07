@@ -128,3 +128,43 @@ def test_nags_interleave_with_mood_lines():
     seen = lines_over_time(raw)
     assert any("/compact" in l or "찼어" in l for l in seen)
     assert any("넉넉" in l or "천천히" in l or "열심" in l or "차 한잔" in l for l in seen)
+
+
+# ── 실제 작업 시간 ─────────────────────────────────────────────────
+def test_work_duration_counts_since_last_break():
+    st = {}
+    S.touch_activity(st, "s", NOW)
+    S.touch_activity(st, "s", NOW + 10 * 60)
+    assert S.work_duration(st, "s", NOW + 15 * 60) == 15 * 60
+    # 40분 쉬고 돌아옴 → 다시 0부터
+    S.touch_activity(st, "s", NOW + 55 * 60)
+    assert S.work_duration(st, "s", NOW + 60 * 60) == 5 * 60
+    # 마지막 프롬프트 뒤로 30분 넘게 조용하면 지금 쉬는 중 → 0
+    assert S.work_duration(st, "s", NOW + 55 * 60 + 31 * 60) == 0.0
+    assert S.work_duration(st, "other", NOW) is None
+    assert S.work_duration(st, None, NOW) is None
+
+
+def test_flags_do_not_erase_work_time():
+    st = {}
+    S.touch_activity(st, "s", NOW)
+    S.set_flag(st, "s", "waiting", NOW + 60)
+    S.clear_flags(st, "s")
+    assert S.work_duration(st, "s", NOW + 120) == 120
+
+
+def test_rest_nag_prefers_hook_work_time_over_session_time(tmp_path):
+    """세션은 5시간 열려 있었지만 hook 기록상 방금 돌아왔으면 잔소리하지 않는다."""
+    p = tmp_path / "state.json"
+    st = {}
+    S.touch_activity(st, "s1", NOW - 5 * 60)
+    S.save(st, p)
+    raw = payload(30, NOW + 2 * H, session_id="s1", cost={"total_duration_ms": 5 * H * 1000})
+    seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko", state_path=p)).split("\n")[0]
+            for dt in range(0, 60)}
+    assert not any("시간째" in l or "밥" in l or "기지개" in l for l in seen), seen
+
+
+def test_rest_nag_falls_back_to_session_time_without_hooks():
+    raw = payload(30, NOW + 2 * H, session_id="s1", cost={"total_duration_ms": 2.5 * H * 1000})
+    assert any("두 시간" in l or "기지개" in l for l in lines_over_time(raw))

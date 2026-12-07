@@ -84,16 +84,21 @@ def recent_rate(data: dict, label: str, now: float) -> Optional[float]:
 # ── 세션별 대기 상태 (hook이 기록) ────────────────────────────────────
 def set_flag(data: dict, session_id: str, flag: str, now: float) -> None:
     sessions: dict = data.setdefault("sessions", {})
-    sessions[session_id] = {flag: int(now)}  # 내림: 올림하면 잠깐 '미래'가 되어 무시된다
+    s = sessions.setdefault(session_id, {})
+    s.pop("waiting", None)
+    s.pop("idle", None)
+    s[flag] = int(now)  # 내림: 올림하면 잠깐 '미래'가 되어 무시된다
     # 오래된 세션 정리
     if len(sessions) > MAX_SESSIONS:
-        for sid in sorted(sessions, key=lambda s: max(sessions[s].values() or [0]))[:-MAX_SESSIONS]:
+        for sid in sorted(sessions, key=lambda k: max(sessions[k].values() or [0]))[:-MAX_SESSIONS]:
             del sessions[sid]
 
 
 def clear_flags(data: dict, session_id: str) -> None:
-    sessions = data.get("sessions") or {}
-    sessions.pop(session_id, None)
+    s = (data.get("sessions") or {}).get(session_id)
+    if s:
+        s.pop("waiting", None)
+        s.pop("idle", None)
 
 
 def get_flag(data: dict, session_id: Optional[str], now: float) -> Optional[str]:
@@ -106,6 +111,37 @@ def get_flag(data: dict, session_id: Optional[str], now: float) -> Optional[str]
         if isinstance(ts, (int, float)) and -5 <= now - ts <= STALE_FLAG:  # 시계 오차 약간 허용
             return flag
     return None
+
+
+# ── 실제 작업 시간 (hook이 프롬프트 시각을 남김) ──────────────────────
+BREAK_GAP = 30 * 60   # 프롬프트 사이가 이만큼 비면 '쉬었다'로 보고 다시 센다
+
+
+def touch_activity(data: dict, session_id: str, now: float) -> None:
+    """프롬프트를 보낼 때마다 호출. 쉬었다가 돌아왔으면 작업 시작 시각을 새로 잡는다."""
+    sessions: dict = data.setdefault("sessions", {})
+    s = sessions.setdefault(session_id, {})
+    last = s.get("last_prompt")
+    if not isinstance(last, (int, float)) or now - last > BREAK_GAP or "work_start" not in s:
+        s["work_start"] = int(now)
+    s["last_prompt"] = int(now)
+    if len(sessions) > MAX_SESSIONS:
+        for sid in sorted(sessions, key=lambda k: sessions[k].get("last_prompt", 0))[:-MAX_SESSIONS]:
+            del sessions[sid]
+
+
+def work_duration(data: dict, session_id: Optional[str], now: float) -> Optional[float]:
+    """마지막으로 쉰 뒤로 연속 작업한 시간(초). hook 기록이 없으면 None.
+    마지막 프롬프트 뒤로 BREAK_GAP 넘게 지났으면 지금 쉬는 중이니 0."""
+    if not session_id:
+        return None
+    s = (data.get("sessions") or {}).get(session_id) or {}
+    start, last = s.get("work_start"), s.get("last_prompt")
+    if not isinstance(start, (int, float)) or not isinstance(last, (int, float)):
+        return None
+    if now - last > BREAK_GAP:
+        return 0.0
+    return max(0.0, now - start)
 
 
 def read_session_id(raw: Any) -> Optional[str]:

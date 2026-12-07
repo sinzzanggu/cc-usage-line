@@ -132,7 +132,7 @@ HOOK_SPEC = (
     ("Notification", "permission_prompt", "waiting"),
     ("Notification", "idle_prompt", "idle"),
     ("PreToolUse", None, "clear"),
-    ("UserPromptSubmit", None, "clear"),
+    ("UserPromptSubmit", None, "prompt"),
     ("Stop", None, "clear"),
 )
 HOOK_TIMEOUT = 5

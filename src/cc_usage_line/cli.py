@@ -109,7 +109,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     sub.add_parser("characters", help="쓸 수 있는 캐릭터 목록")
     p_demo.add_argument("--seconds", type=int, default=0, help="이 시간 뒤 자동 종료 (0 = 계속)")
     p_hook = sub.add_parser("hook", help="(Claude Code hook이 호출) 세션 상태 기록")
-    p_hook.add_argument("action", choices=("waiting", "idle", "clear"))
+    p_hook.add_argument("action", choices=("waiting", "idle", "clear", "prompt"))
 
     args = parser.parse_args(argv)
 
@@ -157,10 +157,14 @@ def hook(action: str, raw: str) -> int:
         sid = S.read_session_id(raw)
         if sid:
             st = S.load()
+            now = time.time()
             if action == "clear":
                 S.clear_flags(st, sid)
+            elif action == "prompt":   # 사용자가 프롬프트를 보냄: 대기 해제 + 작업 시간 기록
+                S.clear_flags(st, sid)
+                S.touch_activity(st, sid, now)
             else:
-                S.set_flag(st, sid, action, time.time())
+                S.set_flag(st, sid, action, now)
             S.save(st)
     except Exception:
         pass  # hook 실패가 Claude Code를 막으면 안 된다

@@ -31,3 +31,15 @@ def test_hook_subcommand_sets_and_clears_flag(tmp_path, monkeypatch):
     assert hook("clear", '{"session_id": "s1"}') == 0
     assert S.get_flag(S.load(), "s1", __import__("time").time()) is None
     assert hook("waiting", "garbage") == 0  # 절대 실패하지 않는다
+
+
+def test_hook_prompt_records_activity_and_clears_waiting(tmp_path, monkeypatch):
+    import time
+    from cc_usage_line import state as S
+    from cc_usage_line.cli import hook
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    hook("waiting", '{"session_id": "s1"}')
+    assert hook("prompt", '{"session_id": "s1"}') == 0
+    st = S.load()
+    assert S.get_flag(st, "s1", time.time()) is None
+    assert S.work_duration(st, "s1", time.time()) is not None
