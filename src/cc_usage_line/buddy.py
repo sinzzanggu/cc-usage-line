@@ -202,7 +202,10 @@ class Canvas:
             end = len(row)
             while end > 0 and row[end - 1].ch == " " and row[end - 1].bg is None:
                 end -= 1
-            s, cur = [], (None, None)
+            # Claude Code는 각 줄의 앞쪽 공백을 잘라낸다 (JS trim은 U+00A0까지 지움).
+            # 그러면 할아버지가 늘 왼쪽 끝에 붙어 제자리걸음을 한다.
+            # 공백이 아닌 폭 0 글자(U+200B)로 줄을 시작해 앞쪽 공백이 살아남게 한다.
+            s, cur = [ZWSP], (None, None)
             for c in row[:end]:
                 if c.cont:
                     continue
@@ -213,6 +216,9 @@ class Canvas:
                 s.append(" " if c.ch == " " else c.ch)
             out.append("".join(s) + "\033[0m")
         return out
+
+
+ZWSP = "\u200b"
 
 
 def _sgr(color: Optional[RGB], base: int) -> str:

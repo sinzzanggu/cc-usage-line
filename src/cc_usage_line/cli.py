@@ -98,6 +98,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     g.add_argument("--wrap", action="store_true", help="기존 statusLine이 있으면 감싸서 같이 표시")
     g.add_argument("--force", action="store_true", help="기존 statusLine 덮어쓰기")
     sub.add_parser("uninstall", help="statusLine 등록 해제 (감쌌던 경우 원래대로 복원)")
+    p_demo = sub.add_parser("demo", help="터미널에서 버디 애니메이션 미리보기 (Ctrl+C로 종료)")
+    p_demo.add_argument("--lang", choices=("ko", "en"))
+    p_demo.add_argument("--seconds", type=int, default=0, help="이 시간 뒤 자동 종료 (0 = 계속)")
 
     args = parser.parse_args(argv)
 
@@ -105,6 +108,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return _run(lambda: install(flags=display_flags(args), force=args.force, wrap=args.wrap))
     if args.cmd == "uninstall":
         return _run(uninstall)
+    if args.cmd == "demo":
+        return demo(args.lang or detect_lang(), args.seconds)
 
     if sys.stdin.isatty():
         parser.print_help()
@@ -119,6 +124,50 @@ def main(argv: Optional[list[str]] = None) -> int:
         ours = combine(run_wrapped(args.wrap, raw), ours)
     print(ours)
     return 0
+
+
+DEMO_SCENES = (  # (5h 사용률, 5h 창에서 지난 시간 비율, 7d 사용률) — 장면마다 15초
+    (30, 0.60, 20),   # 여유
+    (45, 0.50, 30),   # 주의
+    (39.5, 0.39, 25), # 아슬아슬
+    (60, 0.30, 40),   # 위험
+    (100, 0.85, 63),  # 소진
+    (None, 0, None),  # 대기
+)
+
+
+def demo(lang: str, seconds: int = 0) -> int:
+    """가짜 사용량으로 상태별 장면을 돌려가며, Claude Code처럼 매초 다시 그린다."""
+    import json
+    import time
+
+    start, drawn = time.time(), 0
+    try:
+        while True:
+            now = time.time()
+            if seconds and now - start >= seconds:
+                return 0
+            five, frac, seven = DEMO_SCENES[int((now - start) // 15) % len(DEMO_SCENES)]
+            rl = {}
+            if five is not None:
+                rl["five_hour"] = {"used_percentage": five, "resets_at": now + (1 - frac) * 5 * 3600}
+                rl["seven_day"] = {"used_percentage": seven, "resets_at": now + 3 * 86400}
+            out = render(json.dumps({"rate_limits": rl}), resets=True, buddy=True,
+                         width=max(term_width_real(), 50), lang=lang, now=now)
+            lines = out.split("\n")
+            # 이전 프레임 위로 커서를 올려 제자리에 다시 그린다
+            sys.stdout.write("\033[%dA" % drawn if drawn else "")
+            sys.stdout.write("".join("\r\033[2K" + l + "\n" for l in lines))
+            sys.stdout.flush()
+            drawn = len(lines)
+            time.sleep(1 - (time.time() % 1))
+    except KeyboardInterrupt:
+        return 0
+
+
+def term_width_real() -> int:
+    import shutil
+    return shutil.get_terminal_size((80, 24)).columns
 
 
 def _run(fn) -> int:

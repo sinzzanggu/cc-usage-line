@@ -12,7 +12,7 @@ ANSI = re.compile(r"\033\[[0-9;]*m")
 
 
 def visible(line):
-    return ANSI.sub("", line).replace(" ", " ")
+    return ANSI.sub("", line).replace("\u00a0", " ").replace("\u200b", "")
 
 
 def payload(five=None, seven=None, five_reset=None, seven_reset=None):
@@ -171,3 +171,20 @@ def test_empty_line_says_when_it_resets():
     raw = payload(five=100, five_reset=NOW + 42 * 60 + 30)
     seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")).split("\n")[0] for dt in range(0, 20)}
     assert any("42분 뒤" in l for l in seen), seen
+
+
+def test_leading_space_survives_js_trim():
+    """JS String.prototype.trim()이 지우는 공백(U+00A0 포함)으로 줄이 시작하면 안 된다."""
+    js_whitespace = " \t\n\v\f\r\u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+    x_max, _ = layout(80)
+    for t in range(30):
+        g = (Gauge("5h", 30, GREEN, "2h"), Gauge("7d", 20, GREEN, "Fri"))
+        lines = render_buddy(g, "calm", True, t, 80, "ko").to_ansi()
+        for line in lines:
+            assert line[0] not in js_whitespace
+        # 걷는 동안 할아버지 위치(첫 그림 칸)가 실제로 바뀌어야 한다
+    xs = set()
+    for t in range(30):
+        top = visible(render_buddy(g, "calm", True, t, 80, "ko").to_ansi()[1])
+        xs.add(len(top) - len(top.lstrip(" ")))
+    assert len(xs) > 3, xs
