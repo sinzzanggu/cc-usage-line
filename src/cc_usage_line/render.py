@@ -38,6 +38,16 @@ class Window:
         left = self.resets_at - now
         return min(max(1 - left / self.length, 0.0), 1.0)
 
+    def time_to_empty(self, now: float) -> Optional[float]:
+        """지금 속도를 유지하면 몇 초 뒤 100%가 되는지. 리셋 전에 안 바닥나면 None."""
+        frac = self.elapsed_fraction(now)
+        if frac is None or frac < MIN_ELAPSED_FOR_PACE or self.used <= 0:
+            return None
+        rate = self.used / (frac * self.length)  # %/초
+        secs = max(0.0, (100 - self.used) / rate)
+        left = self.resets_at - now if self.resets_at else None
+        return secs if left is None or secs < left else None
+
     def projected(self, now: float) -> Optional[float]:
         """지금 속도를 유지하면 창이 끝날 때 몇 %가 될지."""
         frac = self.elapsed_fraction(now)
@@ -94,6 +104,24 @@ def fmt_weekday(epoch: float, now: float) -> str:
 RESET_FORMAT = {"5h": fmt_remaining, "7d": fmt_weekday}
 
 
+def fmt_duration(sec: float, lang: str = "en") -> str:
+    """버디 멘트용 기간: ko '3시간 20분' / en '3h20m'."""
+    m = int(sec // 60)
+    d, rem = divmod(m, 24 * 60)
+    h, m = divmod(rem, 60)
+    if lang == "ko":
+        if d:
+            return f"{d}일 {h}시간" if h else f"{d}일"
+        if h:
+            return f"{h}시간 {m}분" if m else f"{h}시간"
+        return f"{m}분" if m else "금방"
+    if d:
+        return f"{d}d{h}h" if h else f"{d}d"
+    if h:
+        return f"{h}h{m:02d}m"
+    return f"{m}m" if m else "moments"
+
+
 def extract(data: Any) -> dict[str, Window]:
     """rate_limits에서 창별 데이터를 꺼낸다. 없거나 이상한 창은 빠진다."""
     if not isinstance(data, dict):
@@ -137,11 +165,26 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
         worst = max(moods, key=lambda k: MOOD_RANK[moods[k]])
         mood, target_hi = moods[worst], worst == "5h"
         w = windows[worst]
-        reset_note = RESET_FORMAT[worst](w.resets_at, now) if w.resets_at else ""
+        reset_note = ""
+        if w.resets_at:
+            if worst == "5h":  # 남은 시간으로: '42분 뒤' / 'in 42m'
+                d = fmt_duration(max(0.0, w.resets_at - now), lang)
+                reset_note = f"{d} 뒤" if lang == "ko" else f"in {d}"
+            else:              # 요일·시각으로: 'Wed 09:00'
+                reset_note = fmt_weekday(w.resets_at, now)
     else:
         mood, target_hi, reset_note = "sleep", True, ""
 
-    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, reset_note)
+    info = {"reset": reset_note}
+    if moods:
+        eta = windows[worst].time_to_empty(now)
+        proj = windows[worst].projected(now)
+        if eta is not None:
+            info["eta"] = fmt_duration(eta, lang)
+        if proj is not None:
+            info["proj"] = f"{proj:.0f}"
+
+    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, info)
     return "\n".join(cv.to_ansi())
 
 

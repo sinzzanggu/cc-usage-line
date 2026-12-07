@@ -15,6 +15,13 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cc_usage_line.buddy import DIM, GREEN, RED, YELLOW, Gauge, render_buddy, timeline, layout  # noqa: E402
 
+# 미리보기에선 멘트에 들어갈 값을 고정해서 보여준다
+INFO = {
+    "worry": {"proj": "92"},
+    "panic": {"eta": "1시간 20분", "proj": "160"},
+    "empty": {"reset": "42분 뒤"},
+}
+
 CW, CH = 9, 18
 BG = (30, 30, 46)
 
@@ -65,7 +72,7 @@ def main():
     longest = max(len(timeline(m, x_max, hi)) for m, _, hi in SCENES)
     frames = []
     for t in range(longest):
-        panels = [draw(render_buddy(g, m, hi, t, a.width, a.lang, "0h42m"), font) for m, g, hi in SCENES]
+        panels = [draw(render_buddy(g, m, hi, t, a.width, a.lang, INFO.get(m, {})), font) for m, g, hi in SCENES]
         gap = 10
         img = Image.new("RGB", (panels[0].width + 20, sum(p.height for p in panels) + gap * (len(panels) + 1)), (20, 20, 30))
         y = gap

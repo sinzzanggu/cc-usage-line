@@ -128,15 +128,15 @@ def flip(sprite: list[str]) -> list[str]:
 LINES = {
     "ko": {
         "calm":  ["허허, 아직 넉넉하구먼", "천천히들 하게나", "오늘도 열심이구먼", "차 한잔 하고 하게"],
-        "worry": ["어허… 좀 빨리 닳는구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄", "이 속도면 모자라겠는걸", "허리 좀 펴고 하게"],
-        "panic": ["이놈아! 한도 다 쓰겠다!", "멈춰! 좀 쉬었다 하게!", "에잉, 내 이럴 줄 알았지!"],
+        "worry": ["어허… 좀 빨리 닳는구먼", "이 속도면 리셋 땐 {proj}%쯤이겠구먼", "쉬엄쉬엄 하게, 쉬엄쉬엄", "허리 좀 펴고 하게"],
+        "panic": ["이 속도면 {eta} 뒤에 다 써버려!", "이놈아! {eta}이면 바닥난다!", "멈춰! 좀 쉬었다 하게!", "이놈아! 한도 다 쓰겠다!"],
         "empty": ["다 썼구먼… 리셋은 {reset}", "오늘은 여기까지 하세나"],
         "sleep": ["zzZ…", "드르렁… zzZ"],
     },
     "en": {
         "calm":  ["Plenty left, sonny", "No rush, no rush", "Hard at work, eh?", "Time for some tea"],
-        "worry": ["Hmm, burning fast…", "Easy now, easy", "That pace won't last", "Stretch your back"],
-        "panic": ["Whoa! You'll hit the limit!", "Stop! Take a break!", "Told you so!"],
+        "worry": ["Hmm, burning fast…", "You'll be at ~{proj}% by reset", "Easy now, easy", "Stretch your back"],
+        "panic": ["At this pace you're out in {eta}!", "Empty in {eta}, sonny!", "Stop! Take a break!", "Whoa! You'll hit the limit!"],
         "empty": ["All gone… resets {reset}", "That's it for today"],
         "sleep": ["zzZ…", "*snore* zzZ"],
     },
@@ -270,6 +270,23 @@ def timeline(mood: str, x_max: int, target_hi: bool) -> list[tuple[list[str], in
     return walk_in + at + walk_out
 
 
+LINE_HOLD = 8  # 멘트는 최소 이 초 동안 유지 (짧은 동작 반복 중에 휙휙 바뀌지 않게)
+
+
+def pick_line(lang: str, mood: str, info: dict, t: int, cycle: int) -> str:
+    """값이 있는 멘트만 골라, 한 동안 같은 멘트를 유지하며 돌아가며 보여준다."""
+    import string
+
+    def needs(s: str) -> set:
+        return {f for _, f, _, _ in string.Formatter().parse(s) if f}
+
+    lines = [l for l in LINES.get(lang, LINES["en"])[mood] if needs(l) <= info.keys()]
+    if not lines:
+        return ""
+    period = max(cycle, LINE_HOLD)
+    return lines[(t // period) % len(lines)].format(**info)
+
+
 def draw_gauge(cv: Canvas, x: int, y: int, g: Gauge, poked: bool) -> None:
     if poked:
         x += 1  # 톡 맞으면 한 칸 밀린다
@@ -293,7 +310,7 @@ def render_buddy(
     t: int,
     width: int = 80,
     lang: str = "ko",
-    reset_note: str = "",
+    info: Optional[dict] = None,
 ) -> Canvas:
     x_max, gx = layout(width)
     frames = timeline(mood, x_max, target_hi)
@@ -302,9 +319,8 @@ def render_buddy(
     cv = Canvas(width, ROWS)
     cv.sprite(x, sprite)
 
-    lines = LINES.get(lang, LINES["en"])[mood]
-    # 한 번 순환하는 동안은 같은 멘트를 유지해서 산만하지 않게
-    line = lines[(t // len(frames)) % len(lines)].format(reset=reset_note or "")
+    info = {k: v for k, v in (info or {}).items() if v}
+    line = pick_line(lang, mood, info, t, len(frames))
     cv.text(x + SPRITE_W, 0, "╭ " + line, TEXT)
 
     draw_gauge(cv, gx, 1, gauges[0], poked and target_hi)

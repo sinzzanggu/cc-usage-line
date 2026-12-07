@@ -64,7 +64,7 @@ def test_canvas_never_overflows_width():
             x_max, _ = layout(width)
             for t in range(len(timeline(mood, x_max, True))):
                 g = (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 100, RED, "Wed 09:00"))
-                cv = render_buddy(g, mood, True, t, width, "ko", "Wed 09:00")
+                cv = render_buddy(g, mood, True, t, width, "ko", {"reset": "Wed 09:00", "eta": "1일 23시간", "proj": "999"})
                 for line in cv.to_ansi():
                     assert text_width(visible(line)) <= width
 
@@ -110,3 +110,47 @@ def test_buddy_bar_color_follows_pace_not_absolute():
     assert re.search(r"38;2;243;139;168m5h\xa0█", gauge_line)  # 빨간 막대
     assert "166;227;161" not in gauge_line                       # 초록 아님
     assert "30%" in visible(gauge_line)
+
+
+def test_eta_line_when_running_out():
+    # 1시간 지나 30% 사용 → 시간당 30% → 남은 70%는 2시간 20분 뒤 바닥 (리셋은 4시간 뒤)
+    raw = payload(five=30, five_reset=NOW + 4 * H)
+    seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")).split("\n")[0] for dt in range(0, 40)}
+    assert any("2시간 19분" in l or "2시간 20분" in l for l in seen), seen
+
+
+def test_no_eta_when_reset_comes_first():
+    from cc_usage_line.render import Window
+    w = Window("5h", 50, NOW + 1 * H, 5 * H)   # 4시간에 50% → 남은 50%엔 4시간 필요, 리셋은 1시간 뒤
+    assert w.time_to_empty(NOW) is None
+    w = Window("5h", 60, NOW + 2.5 * H, 5 * H)  # 2.5시간에 60% → 남은 40%는 1시간 40분
+    assert round(w.time_to_empty(NOW) / 60) == 100
+
+
+def test_fmt_duration():
+    from cc_usage_line.render import fmt_duration
+    assert fmt_duration(100 * 60, "ko") == "1시간 40분"
+    assert fmt_duration(3 * 3600, "ko") == "3시간"
+    assert fmt_duration(30 * 3600, "ko") == "1일 6시간"
+    assert fmt_duration(20, "ko") == "금방"
+    assert fmt_duration(100 * 60, "en") == "1h40m"
+
+
+def test_lines_without_values_are_skipped():
+    from cc_usage_line.buddy import pick_line
+    for t in range(100):
+        line = pick_line("ko", "panic", {}, t, 2)
+        assert "{" not in line and line
+    assert "1시간" in pick_line("ko", "panic", {"eta": "1시간"}, 0, 2)
+
+
+def test_line_holds_for_a_while_in_short_cycles():
+    from cc_usage_line.buddy import LINE_HOLD, pick_line
+    first = [pick_line("ko", "panic", {"eta": "1시간"}, t, 2) for t in range(LINE_HOLD)]
+    assert len(set(first)) == 1
+
+
+def test_empty_line_says_when_it_resets():
+    raw = payload(five=100, five_reset=NOW + 42 * 60 + 30)
+    seen = {visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko")).split("\n")[0] for dt in range(0, 20)}
+    assert any("42분 뒤" in l for l in seen), seen
