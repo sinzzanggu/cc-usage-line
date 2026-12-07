@@ -114,12 +114,48 @@ def extract(data: Any) -> dict[str, Window]:
     return out
 
 
+BUDDY_MIN_WIDTH = 50
+MOOD_RANK = {"calm": 0, "worry": 1, "panic": 2, "empty": 3}
+
+
+def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets: bool) -> str:
+    from .buddy import DIM as B_DIM
+    from .buddy import Gauge, mood_for, render_buddy
+
+    gauges, moods = [], {}
+    for label, _, _ in WINDOWS:
+        w = windows.get(label)
+        if w is None:
+            gauges.append(Gauge(label, None, B_DIM))
+            continue
+        note = RESET_FORMAT[label](w.resets_at, now) if (resets and w.resets_at) else ""
+        gauges.append(Gauge(label, w.used, _RGB[color_for(w.used)], note))
+        moods[label] = mood_for(w.projected(now), w.used)
+
+    if moods:
+        worst = max(moods, key=lambda k: MOOD_RANK[moods[k]])
+        mood, target_hi = moods[worst], worst == "5h"
+        w = windows[worst]
+        reset_note = RESET_FORMAT[worst](w.resets_at, now) if w.resets_at else ""
+    else:
+        mood, target_hi, reset_note = "sleep", True, ""
+
+    cv = render_buddy(tuple(gauges), mood, target_hi, int(now), width, lang, reset_note)
+    return "\n".join(cv.to_ansi())
+
+
+_RGB = {GREEN: (166, 227, 161), YELLOW: (249, 226, 175), RED: (243, 139, 168)}
+
+
 def render(
     raw: str,
     use_color: bool = True,
     resets: bool = False,
     pace: bool = False,
     now: Optional[float] = None,
+    buddy: bool = False,
+    width: int = 80,
+    lang: str = "en",
 ) -> str:
     """stdin 원문을 받아 상태줄 문자열을 돌려준다. 어떤 입력에도 예외를 던지지 않는다."""
     now = time.time() if now is None else now
@@ -129,6 +165,13 @@ def render(
         data = {}
 
     windows = extract(data)
+
+    # 버디는 트루컬러가 필요하고 화면도 넓어야 한다. 아니면 한 줄 표시로 돌아간다
+    if buddy and use_color and width >= BUDDY_MIN_WIDTH:
+        try:
+            return render_buddy_lines(windows, now, width, lang, resets)
+        except Exception:
+            pass  # 버디가 실패해도 사용량 표시는 계속 나와야 한다
     if not windows:
         # 세션의 첫 응답 전이거나, 구독(Pro/Max) 계정이 아니면 rate_limits가 비어 있다
         return f"{DIM}{WAITING}{RESET}" if use_color else WAITING

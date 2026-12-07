@@ -69,6 +69,22 @@ def build_command(flags: Sequence[str] = (), wrap: Optional[str] = None, exe: Op
     return " ".join(parts)
 
 
+BUDDY_REFRESH = 1  # 초. 버디 애니메이션은 매초 다시 그려야 움직인다
+
+
+def _has_buddy(command: object) -> bool:
+    return isinstance(command, str) and "--buddy" in _split(command)
+
+
+def _apply_refresh(sl: dict, old_command: object) -> dict:
+    """버디를 켜면 refreshInterval을 넣고, 우리가 넣었던 것이면 버디를 끌 때 뺀다."""
+    if _has_buddy(sl.get("command")):
+        sl["refreshInterval"] = BUDDY_REFRESH
+    elif _has_buddy(old_command) and sl.get("refreshInterval") == BUDDY_REFRESH:
+        sl.pop("refreshInterval")
+    return sl
+
+
 def _load(path: Path) -> dict:
     if not path.exists():
         return {}
@@ -126,6 +142,7 @@ def install(
         # 우리 것을 다시 설치: 옵션만 갱신하고, 감싸던 명령은 유지
         new = dict(current)
         new["command"] = build_command(flags, wrapped_command(cur_cmd), exe)
+        _apply_refresh(new, cur_cmd)
         if new == current:
             return "이미 같은 설정으로 설치되어 있습니다."
         data["statusLine"] = new
@@ -136,6 +153,7 @@ def install(
             raise SettingsError("기존 statusLine에 command가 없어서 감쌀 수 없습니다. --force를 사용하세요.")
         new = dict(current)  # padding 등 기존 키 보존
         new["command"] = build_command(flags, cur_cmd, exe)
+        _apply_refresh(new, None)
         data["statusLine"] = new
         return _save(path, data, f"기존 상태줄 뒤에 사용량을 붙이도록 설정했습니다.\n→ {new['command']}")
 
@@ -147,6 +165,7 @@ def install(
         )
 
     new = {"type": "command", "command": build_command(flags, None, exe), "padding": 0}
+    _apply_refresh(new, None)
     data["statusLine"] = new
     return _save(path, data, f"{path} 에 statusLine을 추가했습니다.\n→ {new['command']}")
 
@@ -163,6 +182,7 @@ def uninstall(path: Optional[Path] = None) -> str:
     if original:
         restored = dict(current)
         restored["command"] = original
+        _apply_refresh(restored, cur_cmd)
         data["statusLine"] = restored
         return _save(path, data, f"원래 상태줄로 되돌렸습니다.\n→ {original}")
 

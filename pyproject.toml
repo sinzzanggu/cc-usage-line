@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cc-usage-line"
-version = "0.2.0"
+version = "0.3.0"
 description = "Show Claude Code 5-hour and weekly limit usage in the status line. No network, no credentials."
 readme = "README.md"
 license = "MIT"

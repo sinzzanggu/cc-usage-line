@@ -11,6 +11,29 @@ Claude Code 하단 상태줄에 **5시간 한도**와 **주간 한도** 사용�
 
 > Shows Claude Code's 5-hour and weekly plan usage in the status line. No network calls, no credential access.
 
+## 🧓 버디 모드
+
+`--buddy`를 켜면 도트 할아버지가 상태줄을 돌아다니다가, 더 위험한 쪽 게이지를 지팡이로 톡톡 치면서 한마디합니다.
+
+![buddy](docs/buddy.gif)
+
+| 상태 | 할아버지 |
+|---|---|
+| 여유 (예상 80% 미만) | 산책하다 게이지를 툭 치고 "허허, 아직 넉넉하구먼" |
+| 주의 (예상 80~100%) | 땀 흘리며 "쉬엄쉬엄 하게, 쉬엄쉬엄" |
+| 위험 (한도 초과 예상) | 게이지 옆에서 지팡이를 휘두르며 "이놈아! 한도 다 쓰겠다!" |
+| 소진 (99% 이상) | 게이지 옆에 주저앉아 꾸벅꾸벅, 리셋 시각 안내 |
+| 대기 (데이터 없음) | 드르렁… zzZ |
+
+```bash
+cc-usage-line install --buddy --resets
+```
+
+- 상태줄을 **4줄** 차지하고, **트루컬러**를 지원하는 터미널이 필요합니다 (Windows Terminal, iTerm2, 대부분의 최신 터미널).
+- `install --buddy`는 `refreshInterval: 1`을 함께 넣어 매초 다시 그립니다. 실행 한 번에 수십 ms라 부담은 거의 없습니다.
+- 터미널 폭이 50칸보다 좁거나 `--no-color`면 자동으로 한 줄 표시로 돌아갑니다.
+- 멘트 언어는 `LANG` 환경변수로 자동 선택되고, `--lang ko|en`으로 고정할 수 있습니다.
+
 ## 왜 만들었나
 
 비슷한 도구 중에는 `~/.claude/.credentials.json`의 OAuth 토큰을 읽어 API를 직접 호출하거나, 토큰을 갱신해 파일에 다시 쓰는 것들이 있습니다.
@@ -54,6 +77,8 @@ cc-usage-line install --wrap --resets --pace
 | (없음) | `5h 30% │ 7d 22%` |
 | `--resets` | 5h는 리셋까지 남은 시간 `(2h29m)`, 7d는 리셋 요일·시각 `(Fri 03:01)` |
 | `--pace` | 지금 속도를 유지했을 때 창이 끝날 때의 예상 사용률. 🟢 80% 미만, 🟡 100% 미만, 🔴 한도 초과 예상 |
+| `--buddy` | 도트 할아버지 모드 (위 참고) |
+| `--lang ko\|en` | 버디 멘트 언어 |
 | `--wrap CMD` | `CMD`를 같은 입력으로 실행하고, 그 출력 뒤에 사용량을 붙임 |
 | `--no-color` | 색상 끄기 |
 
@@ -85,6 +110,12 @@ echo '{"rate_limits":{"five_hour":{"used_percentage":34},"seven_day":{"used_perc
 git clone https://github.com/sinzzanggu/cc-usage-line
 cd cc-usage-line
 uv run --with pytest pytest -q
+```
+
+버디 미리보기 GIF는 실제 상태줄과 같은 화면 데이터로 그립니다:
+
+```bash
+uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o docs/buddy.gif
 ```
 
 ## 배포 (메인테이너용)

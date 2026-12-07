@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import subprocess
 import sys
 from typing import Optional
@@ -16,10 +17,34 @@ def add_display_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--resets", action="store_true", help="리셋까지 남은 시간(5h)과 리셋 요일·시각(7d) 표시")
     p.add_argument("--pace", action="store_true", help="현재 속도로 예상한 최종 사용률을 🟢🟡🔴로 표시")
     p.add_argument("--no-color", action="store_true", help="ANSI 색상 끄기")
+    p.add_argument("--buddy", action="store_true", help="게이지를 지팡이로 톡톡 치며 한마디하는 도트 할아버지 (4줄, 트루컬러)")
+    p.add_argument("--lang", choices=("ko", "en"), help="버디 멘트 언어 (기본: LANG 환경변수로 자동)")
 
 
 def display_flags(args: argparse.Namespace) -> list[str]:
-    return [f for f, on in (("--resets", args.resets), ("--pace", args.pace), ("--no-color", args.no_color)) if on]
+    flags = [f for f, on in (
+        ("--resets", args.resets), ("--pace", args.pace),
+        ("--no-color", args.no_color), ("--buddy", args.buddy),
+    ) if on]
+    if args.lang:
+        flags += ["--lang", args.lang]
+    return flags
+
+
+def detect_lang() -> str:
+    for var in ("LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(var, "")
+        if v:
+            return "ko" if v.lower().startswith("ko") else "en"
+    return "en"
+
+
+def term_width() -> int:
+    """Claude Code가 COLUMNS 환경변수로 터미널 폭을 넘겨준다."""
+    try:
+        return int(os.environ.get("COLUMNS", ""))
+    except ValueError:
+        return 80
 
 
 def run_wrapped(command: str, raw: str) -> str:
@@ -35,9 +60,12 @@ def run_wrapped(command: str, raw: str) -> str:
 
 
 def combine(wrapped_out: str, ours: str) -> str:
-    """기존 상태줄 출력의 마지막 줄 뒤에 붙인다 (여러 줄 상태줄도 유지)."""
+    """기존 상태줄 출력의 마지막 줄 뒤에 붙인다 (여러 줄 상태줄도 유지).
+    우리 출력이 여러 줄(버디)이면 기존 출력 아래에 둔다."""
     if not wrapped_out.strip():
         return ours
+    if "\n" in ours:
+        return f"{wrapped_out}\n{ours}"
     lines = wrapped_out.split("\n")
     lines[-1] = f"{lines[-1]} │ {ours}"
     return "\n".join(lines)
@@ -83,7 +111,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     raw = sys.stdin.read()
-    ours = render(raw, use_color=not args.no_color, resets=args.resets, pace=args.pace)
+    ours = render(
+        raw, use_color=not args.no_color, resets=args.resets, pace=args.pace,
+        buddy=args.buddy, width=term_width(), lang=args.lang or detect_lang(),
+    )
     if args.wrap:
         ours = combine(run_wrapped(args.wrap, raw), ours)
     print(ours)

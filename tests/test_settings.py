@@ -126,3 +126,21 @@ def test_uninstall_only_removes_ours(tmp_path):
     install(p, force=True, exe=EXE)
     uninstall(p)
     assert read(p) == {"model": "opus"}
+
+
+def test_buddy_sets_and_clears_refresh_interval(tmp_path):
+    p = tmp_path / "settings.json"
+    install(p, flags=["--buddy"], exe=EXE)
+    assert read(p)["statusLine"]["refreshInterval"] == 1
+    install(p, flags=["--pace"], exe=EXE)  # 버디 끄기
+    assert "refreshInterval" not in read(p)["statusLine"]
+
+
+def test_buddy_wrap_restore_removes_refresh(tmp_path):
+    p = tmp_path / "settings.json"
+    original = {"type": "command", "command": "my.sh"}
+    p.write_text(json.dumps({"statusLine": original}))
+    install(p, wrap=True, flags=["--buddy"], exe=EXE)
+    assert read(p)["statusLine"]["refreshInterval"] == 1
+    uninstall(p)
+    assert read(p)["statusLine"] == original
