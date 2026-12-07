@@ -34,6 +34,13 @@ cc-usage-line install --buddy --resets
 - 터미널 폭이 50칸보다 좁거나 `--no-color`면 자동으로 한 줄 표시로 돌아갑니다.
 - 멘트 언어는 `LANG` 환경변수로 자동 선택되고, `--lang ko|en`으로 고정할 수 있습니다.
 
+> **멘트가 영어로 나오나요?** WSL·우분투 기본 설정은 `LANG`이 `C.UTF-8`이나 `en_US.UTF-8`이라 영어로 선택됩니다.
+> 시스템 언어는 그대로 두고 버디 멘트만 한국어로 고정하려면:
+>
+> ```bash
+> cc-usage-line install --buddy --resets --lang ko
+> ```
+
 ## 왜 만들었나
 
 비슷한 도구 중에는 `~/.claude/.credentials.json`의 OAuth 토큰을 읽어 API를 직접 호출하거나, 토큰을 갱신해 파일에 다시 쓰는 것들이 있습니다.
