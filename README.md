@@ -70,6 +70,24 @@ cc-usage-line install --wrap --buddy --resets --lang ko --hooks
 | 허락 대기 (`--hooks`) | 지팡이를 번쩍이며 "이놈아! 허락 기다리고 있잖아!" |
 | 응답 끝남 (`--hooks`) | 서성이며 "다 끝났구먼, 뭐 하고 있나" |
 
+### 🎣 기다리는 시간은 낚시 시간 (`--hooks`)
+
+프롬프트를 보내면 할아버지가 낚싯대를 드리우고, Claude가 답하는 동안 찌를 봅니다. 응답이 끝나면 뭐가 잡혔는지 들어 보입니다.
+
+- 오래 기다릴수록 큰 게 나옵니다. 몇 초 만에 끝난 답은 장화나 빈 깡통, 몇 분 걸린 답은 잉어·메기·가물치.
+- 가끔 허탕도 치고, 드물게 금반지·엽전·거북이가 걸립니다. 용을 낚았다는 사람은 아직 없습니다.
+- 잡은 건 도감에 남습니다: `cc-usage-line album`
+
+```
+🎣 목격 도감 — 5종 / 12마리
+  ★★    잉어       ×3   처음 12/09  최장 4분 12초
+  ★     붕어       ×6   처음 12/09  최장 1분 03초
+  ·     헌 장화    ×2   처음 12/09  최장 0분 06초
+  아직 못 본 것: 12종
+```
+
+위험·소진·허락 대기 같은 급한 상황은 낚시보다 우선합니다. 따로 할 건 아무것도 없습니다. 평소처럼 Claude Code를 쓰면 됩니다.
+
 ### 할아버지가 아는 것
 
 기분 멘트 사이사이에 잔소리가 끼어듭니다.
@@ -87,7 +105,7 @@ cc-usage-line install --wrap --buddy --resets --lang ko --hooks
 
 - 기본은 창이 시작된 뒤 지금까지의 **평균 속도**(사용률 ÷ 지난 시간)입니다.
 - 버디 모드는 상태줄이 그려질 때마다 사용률을 로컬 파일(`~/.claude/cc-usage-line-state.json`)에 기록하고, **최근 30분의 속도**가 모이면 그걸 우선 씁니다. 오전에 쉬다가 오후에 몰아 쓰는 경우를 잡기 위해서입니다.
-- 파일에 저장되는 것은 시각·사용률 숫자와 세션 ID뿐이고, `uninstall`하면 지웁니다. 네트워크로 나가는 것은 없습니다.
+- 파일에 저장되는 것은 시각·사용률 숫자, 세션 ID, 낚시 도감뿐이고, `uninstall`하면 지웁니다. 네트워크로 나가는 것은 없습니다.
 
 - 바닥나는 시점은 **리셋보다 얼마나 먼저**인지로 말합니다. 예상치가 100%를 조금 넘는 정도(110% 미만)는 오차 범위로 보고 "위험"이 아닌 "주의"로 다룹니다.
 - 버디 모드에서는 **막대 색도 할아버지와 같은 기준(쓰는 속도)**을 따릅니다. 30%만 썼어도 속도가 빠르면 노랗게 됩니다. 숫자는 실제 사용률 그대로입니다.
@@ -157,7 +175,8 @@ cc-usage-line은 **Claude Code가 상태줄 스크립트에 stdin으로 넘겨�
 | `--buddy` | 도트 할아버지 모드 (위 참고) |
 | `--lang ko\|en` | 버디 멘트 언어 |
 | `--character NAME` | 버디 캐릭터 (기본 `grandpa`) |
-| `install --hooks` | 권한 대기·응답 완료를 알 수 있게 Claude Code hook 등록 |
+| `install --hooks` | 낚시·권한 대기·응답 완료를 알 수 있게 Claude Code hook 등록 |
+| `album` | 낚시 도감 |
 | `--wrap CMD` | `CMD`를 같은 입력으로 실행하고, 그 출력 뒤에 사용량을 붙임 |
 | `--no-color` | 색상 끄기 |
 
@@ -203,7 +222,7 @@ uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o do
 
 1. PyPI → Publishing → *Add a new pending publisher*: 프로젝트 `cc-usage-line`, 저장소 `sinzzanggu/cc-usage-line`, 워크플로 `publish.yml`, 환경 `pypi`
 2. GitHub 저장소 Settings → Environments → `pypi` 생성
-3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.4.0 && git push origin v0.4.0`
+3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.5.0 && git push origin v0.5.0`
 
 ## License
 

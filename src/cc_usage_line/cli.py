@@ -107,9 +107,11 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_demo.add_argument("--lang", choices=("ko", "en"))
     p_demo.add_argument("--character", metavar="NAME")
     sub.add_parser("characters", help="쓸 수 있는 캐릭터 목록")
+    p_album = sub.add_parser("album", help="낚시 도감: 지금까지 잡은 것")
+    p_album.add_argument("--lang", choices=("ko", "en"))
     p_demo.add_argument("--seconds", type=int, default=0, help="이 시간 뒤 자동 종료 (0 = 계속)")
     p_hook = sub.add_parser("hook", help="(Claude Code hook이 호출) 세션 상태 기록")
-    p_hook.add_argument("action", choices=("waiting", "idle", "clear", "prompt"))
+    p_hook.add_argument("action", choices=("waiting", "idle", "clear", "prompt", "stop"))
 
     args = parser.parse_args(argv)
 
@@ -130,6 +132,11 @@ def main(argv: Optional[list[str]] = None) -> int:
         return demo(args.lang or detect_lang(), args.seconds, args.character)
     if args.cmd == "characters":
         return list_characters(args.lang or detect_lang())
+    if args.cmd == "album":
+        from . import fishing as F
+        from . import state as S
+        print("\n".join(F.album_lines(S.load(), args.lang or detect_lang())))
+        return 0
 
     if sys.stdin.isatty():
         parser.print_help()
@@ -151,6 +158,7 @@ def hook(action: str, raw: str) -> int:
     """Claude Code hook에서 호출된다. 세션 ID별로 '대기 중' 표시를 켜고 끈다. 항상 0으로 끝난다."""
     import time
 
+    from . import fishing as F
     from . import state as S
 
     try:
@@ -160,9 +168,13 @@ def hook(action: str, raw: str) -> int:
             now = time.time()
             if action == "clear":
                 S.clear_flags(st, sid)
-            elif action == "prompt":   # 사용자가 프롬프트를 보냄: 대기 해제 + 작업 시간 기록
+            elif action == "prompt":   # 사용자가 프롬프트를 보냄: 대기 해제 + 작업 시간 기록 + 낚시 시작
                 S.clear_flags(st, sid)
                 S.touch_activity(st, sid, now)
+                F.start(st, sid, now)
+            elif action == "stop":     # 응답 끝: 대기 해제 + 낚시 결과
+                S.clear_flags(st, sid)
+                F.finish(st, sid, now)
             else:
                 S.set_flag(st, sid, action, now)
             S.save(st)
@@ -176,6 +188,8 @@ DEMO_SCENES = (  # (5h 사용률, 5h 창 경과 비율, 7d 사용률, ctx%, 세�
     (45, 0.50, 30, 84, 1200, None),      # 주의 + 컨텍스트 잔소리
     (39.5, 0.39, 25, 50, 2.5 * 3600, None),  # 아슬아슬 + 휴식 잔소리
     (60, 0.30, 40, 97, 1200, None),      # 위험 + 컨텍스트 꽉 참
+    (30, 0.60, 20, 35, 1200, "fishing"), # 응답 기다리는 동안 낚시
+    (30, 0.60, 20, 35, 1200, "catch"),   # 잡았다!
     (30, 0.60, 20, 35, 1200, "waiting"), # 권한 허락 기다리는 중
     (30, 0.60, 20, 35, 1200, "idle"),    # 응답 끝나고 기다리는 중
     (100, 0.85, 63, 20, 1200, None),     # 소진
@@ -212,7 +226,12 @@ def demo(lang: str, seconds: int = 0, character: Optional[str] = None) -> int:
                 payload["context_window"] = {"used_percentage": ctx}
                 payload["cost"] = {"total_duration_ms": dur * 1000}
             payload["rate_limits"] = rl
-            st = {"sessions": {"demo": {flag: now}}} if flag else {}
+            if flag == "fishing":
+                st = {"sessions": {"demo": {"fishing_since": now - 30}}}
+            elif flag == "catch":
+                st = {"sessions": {"demo": {"last_catch": {"item": "carp", "sec": 95, "at": now}}}}
+            else:
+                st = {"sessions": {"demo": {flag: now}}} if flag else {}
             out = render(json.dumps(payload), resets=True, buddy=True,
                          width=max(term_width_real(), 50), lang=lang, now=now,
                          use_state=False, demo_state=st, character=character)

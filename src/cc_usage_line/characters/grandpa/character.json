@@ -201,6 +201,18 @@
         "stand",
         "home"
       ]
+    ],
+    "fishing": [
+      [
+        "fishing",
+        "home"
+      ]
+    ],
+    "catch": [
+      [
+        "catch",
+        "home"
+      ]
     ]
   },
   "lines": {
@@ -258,6 +270,34 @@
       "rest_4h": [
         "네 시간째야… 허리 생각도 좀 하게",
         "밥은 먹었나? 좀 쉬게"
+      ],
+      "fishing": [
+        "찌가 꿈쩍도 안 하는구먼…",
+        "쉿, 입질 올 때까지 조용히",
+        "낚시는 기다림이지",
+        "물이 참 잔잔하구먼"
+      ],
+      "catch": [
+        "{catch} 잡았다!",
+        "허허, {catch}로구먼",
+        "오늘 저녁은 {catch}일세"
+      ],
+      "big": [
+        "월척이다! {catch}!",
+        "이거 보게, {catch}야!"
+      ],
+      "rare": [
+        "이, 이게 뭐야… {catch}?!",
+        "살다 살다 {catch}를 다 낚는구먼!"
+      ],
+      "junk": [
+        "에잉, {catch}가 걸렸구먼",
+        "{catch}… 물이 더러워졌어"
+      ],
+      "miss": [
+        "에잉, 놓쳤다",
+        "오늘은 글렀구먼",
+        "다음엔 잡겠지"
       ]
     },
     "en": {
@@ -314,6 +354,34 @@
       "rest_4h": [
         "Four hours… think of your back",
         "Have you eaten? Take a break"
+      ],
+      "fishing": [
+        "Not a nibble…",
+        "Shh, wait for the bite",
+        "Fishing is waiting",
+        "Water's calm today"
+      ],
+      "catch": [
+        "Got {catch}!",
+        "Ha, {catch}",
+        "Dinner's {catch} tonight"
+      ],
+      "big": [
+        "A whopper! {catch}!",
+        "Look at this, {catch}!"
+      ],
+      "rare": [
+        "What on earth… {catch}?!",
+        "Never in my life… {catch}!"
+      ],
+      "junk": [
+        "Bah, {catch}",
+        "{catch}… this pond's filthy"
+      ],
+      "miss": [
+        "Bah, it got away",
+        "Not today",
+        "Next time"
       ]
     }
   }

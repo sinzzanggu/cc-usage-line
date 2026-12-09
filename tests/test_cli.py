@@ -43,3 +43,19 @@ def test_hook_prompt_records_activity_and_clears_waiting(tmp_path, monkeypatch):
     st = S.load()
     assert S.get_flag(st, "s1", time.time()) is None
     assert S.work_duration(st, "s1", time.time()) is not None
+
+
+def test_hook_prompt_then_stop_fishes(tmp_path, monkeypatch):
+    import json
+    from cc_usage_line import state as S
+    from cc_usage_line.cli import hook
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    hook("prompt", '{"session_id": "s1"}')
+    st = S.load()
+    assert "fishing_since" in st["sessions"]["s1"]
+    st["sessions"]["s1"]["fishing_since"] -= 100  # 100초 기다린 셈
+    S.save(st)
+    hook("stop", '{"session_id": "s1"}')
+    st = S.load()
+    assert "fishing_since" not in st["sessions"]["s1"]
+    assert st["sessions"]["s1"]["last_catch"]["sec"] >= 100

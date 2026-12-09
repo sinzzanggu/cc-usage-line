@@ -21,6 +21,7 @@ INFO = {
     "worry": {"proj": "92", "ctx": "84"},
     "panic": {"gap": "1시간 10분", "ctx": "97"},
     "empty": {"reset": "42분 뒤"},
+    "catch": {"catch": "잉어", "catch_id": "carp"},
 }
 
 CW, CH = 9, 18
@@ -31,6 +32,8 @@ SCENES = [
     ("calm", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
     ("worry", (Gauge("5h", 55, YELLOW, "2h10m"), Gauge("7d", 48, GREEN, "Fri 03:01")), True, ("ctx_high",), 84),
     ("panic", (Gauge("5h", 41, GREEN, "3h50m"), Gauge("7d", 81, RED, "Wed 09:00")), False, ("ctx_full",), 97),
+    ("fishing", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
+    ("catch", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
     ("waiting", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
     ("empty", (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 63, YELLOW, "Wed 09:00")), True, ("rest_4h",), 60),
     ("sleep", (Gauge("5h", None, DIM), Gauge("7d", None, DIM)), True, (), None),

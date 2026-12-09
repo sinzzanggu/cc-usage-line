@@ -256,8 +256,21 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
         elif dur >= REST_2H:
             nags.append("rest_2h")
 
+    # 낚시: 프롬프트를 보내고 응답을 기다리는 동안. 위험·소진 상황은 낚시보다 급하다
+    sid = extras_in.get("session_id")
+    if mood not in ("panic", "empty") and "fishing" in char.sprites:
+        from . import fishing as F
+        f = F.status(st, sid, now)
+        if f and f["mode"] == "fishing":
+            mood, line_mood = "fishing", None
+        elif f and f["mode"] == "catch":
+            item = f.get("item")
+            mood, line_mood = "catch", F.line_kind(item)
+            if item:
+                info["catch"], info["catch_id"] = F.name(item, lang), item
+
     # hook이 기록한 대기 상태가 있으면 그게 제일 급하다
-    flag = S.get_flag(st, extras_in.get("session_id"), now)
+    flag = S.get_flag(st, sid, now)
     if flag:
         mood, line_mood, nags = flag, None, []
 

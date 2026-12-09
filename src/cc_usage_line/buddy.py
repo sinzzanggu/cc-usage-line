@@ -231,11 +231,43 @@ def render_buddy(
     line = pick_line(char, lang, line_mood or mood, info, t, len(frames), extras)
     cv.text(x + char.width, 0, "╭ " + line, TEXT)
 
+    if mood == "fishing":
+        draw_pond(cv, x + char.width, gx - 1, t)
+    elif mood == "catch":
+        draw_fish(cv, x + char.width, 1, info.get("catch_id"))
+
     draw_gauge(cv, gx, 1, gauges[0], poked and target_hi)
     draw_gauge(cv, gx, 2, gauges[1], poked and not target_hi)
     if ctx is not None:
         draw_ctx(cv, gx, 3, ctx)
     return cv
+
+
+WATER = (100, 160, 220)
+ROD = (176, 122, 60)
+BOBBER = (243, 139, 168)
+
+
+def draw_pond(cv: Canvas, x0: int, x1: int, t: int) -> None:
+    """캐릭터와 게이지 사이 빈 칸이 연못. 2번째 줄에 낚싯줄, 3번째 줄에 물결과 찌."""
+    if x1 - x0 < 4:
+        return
+    tip = x0 + min(5, x1 - x0 - 1)
+    cv.text(x0, 2, "─" * (tip - x0) + "╮", ROD)
+    wave = "".join("~" if (i + t) % 2 else "-" for i in range(x1 - x0))
+    cv.text(x0, 3, wave, WATER)
+    bob = "°" if t % 4 else "o"  # 가끔 찌가 까딱
+    cv.text(tip, 3, bob, BOBBER)
+
+
+FISH_ART = {"junk": "~", "common": "<><", "uncommon": "<°)))><", "rare": "<°))))))><", "legend": "~>=)))))><~"}
+
+
+def draw_fish(cv: Canvas, x: int, y: int, item: Optional[str]) -> None:
+    if not item:
+        return
+    from .fishing import rarity
+    cv.text(x, y, FISH_ART.get(rarity(item), "<><"), WATER)
 
 
 CTX_BAR = 6
