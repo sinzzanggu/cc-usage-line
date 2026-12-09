@@ -86,6 +86,8 @@ cc-usage-line install --wrap --buddy --resets --lang ko --hooks
   아직 못 본 것: 12종
 ```
 
+**오른쪽 어항**: 터미널이 넓으면(100칸 이상) 게이지 오른쪽에 어항이 생기고, 도감에 있는 종류마다 한 마리씩 헤엄칩니다. 희귀할수록 크고 느리고, 장화·깡통·반지는 바닥에 가라앉아 있습니다. **새 종류를 잡으면 20초 동안 `★ 도감에 새 식구!`** 안내가 뜹니다. 전체 목록은 어항 바닥에 적힌 대로 Claude Code 안에서 `!cc-usage-line album` 으로 봅니다 (`!`를 붙이면 Claude에게 보내지 않고 셸에서 바로 실행돼 토큰을 쓰지 않습니다).
+
 한도가 위험해도 낚시는 계속합니다. 대신 "리셋보다 40분 먼저 바닥나!" 같은 경고가 낚시 멘트 사이에 끼어듭니다. 소진(100%)과 허락 대기만 낚시를 멈춥니다. 따로 할 건 아무것도 없습니다. 평소처럼 Claude Code를 쓰면 됩니다.
 
 ### 할아버지가 아는 것
@@ -213,7 +215,7 @@ uv run --with pytest pytest -q
 버디 미리보기 GIF는 실제 상태줄과 같은 화면 데이터로 그립니다:
 
 ```bash
-uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o docs/buddy.gif
+uv run --with pillow python tools/preview.py --font <한글 폰트 경로> --width 100 -o docs/buddy.gif
 ```
 
 ## 배포 (메인테이너용)
@@ -222,7 +224,7 @@ uv run --with pillow python tools/preview.py --font <한글 폰트 경로> -o do
 
 1. PyPI → Publishing → *Add a new pending publisher*: 프로젝트 `cc-usage-line`, 저장소 `sinzzanggu/cc-usage-line`, 워크플로 `publish.yml`, 환경 `pypi`
 2. GitHub 저장소 Settings → Environments → `pypi` 생성
-3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.5.0 && git push origin v0.5.0`
+3. `pyproject.toml`과 `__init__.py`의 버전을 올리고 커밋 → `git tag v0.6.0 && git push origin v0.6.0`
 
 ## License
 

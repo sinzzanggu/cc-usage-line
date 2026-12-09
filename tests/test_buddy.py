@@ -211,3 +211,29 @@ def test_unknown_character_falls_back_to_one_line():
     raw = payload(30, 20)
     out = render(raw, buddy=True, now=NOW, width=80, use_state=False, character="nope")
     assert "\n" not in out and "5h" in visible(out)
+
+
+def test_aquarium_shows_album_and_hint():
+    from cc_usage_line.buddy import AQUARIUM_MIN
+    g = (Gauge("5h", 30, GREEN, "2h"), Gauge("7d", 20, GREEN, "Fri"))
+    album = {"crucian": {"n": 2}, "carp": {"n": 1}, "boot": {"n": 1}, "ring": {"n": 1}}
+    aq = {"album": album, "new": None, "new_name": "", "total_kinds": 17}
+    out = [visible(l) for l in render_buddy(CH, g, "calm", True, 0, 120, "ko", {}, None, (), 40, aq).to_ansi()]
+    assert "!cc-usage-line album" in out[3] and "4/17" in out[3]
+    assert "∟" in out[3] and "○" in out[3]                    # 장화·반지는 바닥
+    swim = out[1] + out[2]
+    assert "<><" in swim or "><>" in swim
+    assert "<°)><" in swim or "><(°>" in swim
+    for t in range(0, 200, 7):                                # 폭을 절대 넘지 않는다
+        for l in render_buddy(CH, g, "calm", True, t, 100, "ko", {}, None, (), 40, aq).to_ansi():
+            assert text_width(visible(l)) <= 100
+    # 좁으면 생략
+    out = [visible(l) for l in render_buddy(CH, g, "calm", True, 0, 70, "ko", {}, None, (), 40, aq).to_ansi()]
+    assert "album" not in "".join(out)
+
+
+def test_aquarium_new_notice():
+    g = (Gauge("5h", 30, GREEN, "2h"), Gauge("7d", 20, GREEN, "Fri"))
+    aq = {"album": {"carp": {"n": 1}}, "new": "carp", "new_name": "잉어", "total_kinds": 17}
+    out = "\n".join(visible(l) for l in render_buddy(CH, g, "calm", True, 0, 120, "ko", {}, None, (), 40, aq).to_ansi())
+    assert "새 식구" in out and "잉어" in out and "1/17" in out

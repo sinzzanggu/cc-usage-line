@@ -118,3 +118,12 @@ def test_album_lines():
     assert any("잉어" in l and "×3" in l and "4분 12초" in l for l in lines)
     assert lines[-1].endswith(f"{len(F.ITEMS) - 2}종")
     assert "Album" in F.album_lines({}, "en")[0]
+
+
+def test_new_species_notice_then_aquarium(tmp_path):
+    p = tmp_path / "state.json"
+    p.write_text(json.dumps({"album": {"carp": {"n": 1, "first": NOW - 5, "best_sec": 90}}}))
+    fresh = visible(render(payload(), buddy=True, now=NOW, width=120, lang="ko", state_path=p))
+    later = visible(render(payload(), buddy=True, now=NOW + 60, width=120, lang="ko", state_path=p))
+    assert "새 식구" in fresh and "새 식구" not in later
+    assert "1/17" in later and "album" in later

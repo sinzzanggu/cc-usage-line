@@ -24,6 +24,12 @@ INFO = {
     "catch": {"catch": "잉어", "catch_id": "carp"},
 }
 
+ALBUM = {"crucian": {"n": 4}, "loach": {"n": 2}, "boot": {"n": 1}, "mandarin": {"n": 1}, "carp": {"n": 1}}
+AQUARIUM = {
+    "default": {"album": ALBUM, "new": None, "new_name": "", "total_kinds": 17},
+    "catch": {"album": ALBUM, "new": "carp", "new_name": "잉어", "total_kinds": 17},
+}
+
 CW, CH = 9, 18
 BG = (30, 30, 46)
 
@@ -62,6 +68,8 @@ def draw(cv, font):
                 d.rectangle([X + 1, Y + 5, X + CW - 1, Y + CH - 6], fill=c.fg)
             elif c.ch == "▱":
                 d.rectangle([X + 1, Y + 5, X + CW - 1, Y + CH - 6], outline=c.fg)
+            elif c.ch == "│":
+                d.rectangle([X + CW // 2, Y, X + CW // 2, Y + CH - 1], fill=c.fg)
             elif c.ch.strip():
                 d.text((X, Y + 1), c.ch, fill=c.fg, font=font)
     return img
@@ -84,7 +92,8 @@ def main():
     longest = max(len(timeline(ch, m, x_max, hi)) for m, _, hi, _, _ in SCENES)
     frames = []
     for t in range(longest):
-        panels = [draw(render_buddy(ch, g, m, hi, t, a.width, a.lang, INFO.get(m, {}), None, ex, ctx), font)
+        panels = [draw(render_buddy(ch, g, m, hi, t, a.width, a.lang, INFO.get(m, {}), None, ex, ctx,
+                                    AQUARIUM.get(m, AQUARIUM["default"]) if ctx is not None else None), font)
                   for m, g, hi, ex, ctx in SCENES]
         gap = 10
         img = Image.new("RGB", (panels[0].width + 20, sum(p.height for p in panels) + gap * (len(panels) + 1)), (20, 20, 30))

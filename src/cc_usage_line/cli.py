@@ -232,6 +232,14 @@ def demo(lang: str, seconds: int = 0, character: Optional[str] = None) -> int:
                 st = {"sessions": {"demo": {"last_catch": {"item": "carp", "sec": 95, "at": now}}}}
             else:
                 st = {"sessions": {"demo": {flag: now}}} if flag else {}
+            # 오른쪽 어항용 가짜 도감 (잡은 직후 장면에선 NEW 안내가 뜬다)
+            st["album"] = {
+                "crucian": {"n": 4, "first": now - 9000, "best_sec": 60},
+                "loach": {"n": 2, "first": now - 8000, "best_sec": 40},
+                "boot": {"n": 1, "first": now - 7000, "best_sec": 4},
+                "mandarin": {"n": 1, "first": now - 6000, "best_sec": 700},
+                "carp": {"n": 1, "first": now if flag == "catch" else now - 5000, "best_sec": 95},
+            }
             out = render(json.dumps(payload), resets=True, buddy=True,
                          width=max(term_width_real(), 50), lang=lang, now=now,
                          use_state=False, demo_state=st, character=character)

@@ -279,8 +279,19 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
     if flag:
         mood, line_mood, nags = flag, None, []
 
+    # 오른쪽 어항: 도감 (새 종류를 잡은 직후 20초는 NEW 안내)
+    aquarium = None
+    if "fishing" in char.sprites:
+        from . import fishing as F
+        from .buddy import NEW_SHOW
+        album = st.get("album") or {}
+        new = next((k for k, e in album.items()
+                    if e.get("n") == 1 and 0 <= now - e.get("first", 0) <= NEW_SHOW), None)
+        aquarium = {"album": album, "new": new, "new_name": F.name(new, lang) if new else "",
+                    "total_kinds": len(F.ITEMS)}
+
     cv = render_buddy(char, tuple(gauges), mood, target_hi, int(now), width, lang, info, line_mood,
-                      tuple(nags), ctx)
+                      tuple(nags), ctx, aquarium)
     return "\n".join(cv.to_ansi())
 
 

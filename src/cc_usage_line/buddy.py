@@ -219,6 +219,7 @@ def render_buddy(
     line_mood: Optional[str] = None,
     extras: tuple = (),
     ctx: Optional[float] = None,
+    aquarium: Optional[dict] = None,
 ) -> Canvas:
     x_max, gx = layout(width, char.width)
     frames = timeline(char, mood, x_max, target_hi)
@@ -240,7 +241,79 @@ def render_buddy(
     draw_gauge(cv, gx, 2, gauges[1], poked and not target_hi)
     if ctx is not None:
         draw_ctx(cv, gx, 3, ctx)
+    if aquarium is not None:
+        px = gx + GAUGE_W + 2
+        if width - px >= AQUARIUM_MIN:
+            draw_aquarium(cv, px, width - px, t, lang, **aquarium)
     return cv
+
+
+# ── 어항: 게이지 오른쪽 빈 공간. 도감에 있는 종류마다 한 마리씩 헤엄친다 ──────
+AQUARIUM_MIN = 24
+GAUGE_W = 3 + BAR + 6 + 12
+MAX_FISH = 8
+NEW_SHOW = 20
+GLASS = (69, 71, 90)
+NEW_COLOR = (249, 226, 175)
+
+# 희귀도별 (오른쪽 보기, 왼쪽 보기, 속도)
+FISH = {
+    "common":   ("<><", "><>", 1.0),
+    "uncommon": ("<°)><", "><(°>", 0.7),
+    "rare":     ("<°)))><", "><(((°>", 0.5),
+    "legend":   ("~>=)))><", "><(((=<~", 0.4),
+}
+FLOOR = {"boot": "∟", "can": "▯", "weed": "ψ", "ring": "○", "coin": "¤"}  # 바닥에 가라앉는 것
+SWIM_ART = {"turtle": ("(°)>", "<(°)", 0.3)}                             # 고기 아닌데 헤엄치는 것
+
+
+def draw_aquarium(cv: Canvas, x0: int, w: int, t: int, lang: str,
+                  album: Optional[dict] = None, new: Optional[str] = None, new_name: str = "",
+                  total_kinds: int = 0) -> None:
+    from .fishing import rarity
+
+    album = album or {}
+    hint = "!cc-usage-line album"
+    # 유리벽
+    for y in range(1, 4):
+        cv.text(x0, y, "│", GLASS)
+        cv.text(x0 + w - 1, y, "│", GLASS)
+    inner_x, inner_w = x0 + 1, w - 2
+
+    if new:
+        # 새 식구: 20초 동안 어항 대신 안내
+        label = "★ 도감에 새 식구!" if lang == "ko" else "★ New in the album!"
+        cv.text(inner_x + 1, 1, label, NEW_COLOR)
+        art = FLOOR.get(new) or SWIM_ART.get(new, FISH.get(rarity(new), FISH["common"]))[0]
+        cv.text(inner_x + 1, 2, f"{art} {new_name}", NEW_COLOR)
+        cv.text(inner_x + 1, 3, f"{len(album)}/{total_kinds} · {hint}", DIM)
+        return
+
+    # 물방울 (고기보다 먼저 그려서 고기가 위에 오게)
+    if t % 3 == 0:
+        cv.text(inner_x + (t * 5) % max(1, inner_w), 1 + (t // 3) % 2, "°", GLASS)
+    # 헤엄치는 고기: 종류마다 한 마리, 희귀할수록 크고 느리다
+    fish = [k for k in album if k not in FLOOR][:MAX_FISH]
+    for i, item in enumerate(fish):
+        right, left, speed = SWIM_ART.get(item) or FISH.get(rarity(item), FISH["common"])
+        n = len(right)
+        span = max(1, inner_w - n)
+        period = span * 2
+        pos = int((t * speed + i * period / max(1, len(fish))) % period)  # 출발 위치를 고르게 벌린다
+        facing_right = pos < span
+        x = pos if facing_right else period - pos
+        y = 1 + i % 2
+        cv.text(inner_x + x, y, right if facing_right else left, WATER)
+    # 바닥: 잡동사니 + 도감 수 + 힌트
+    junk = "".join(FLOOR[k] for k in album if k in FLOOR)
+    bottom = f"{junk} " if junk else ""
+    count = f"{len(album)}/{total_kinds}" if total_kinds else ""
+    line = f"{bottom}{count} · {hint}" if count else f"{bottom}{hint}"
+    if text_width(line) > inner_w:
+        line = f"{count} · {hint}" if count else hint
+    if text_width(line) > inner_w:
+        line = count or ""
+    cv.text(inner_x + 1, 3, line, DIM)
 
 
 WATER = (100, 160, 220)
