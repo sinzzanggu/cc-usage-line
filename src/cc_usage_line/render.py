@@ -274,6 +274,19 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
             if urgent:
                 nags.insert(0, urgent)  # 경고가 잔소리 맨 앞에: 낚시 멘트와 번갈아 나온다
 
+    # 압축 중/직후: 할아버지가 두루마리를 꾹꾹 눌러 접는다 (낚시보다 우선)
+    if "compacting" in char.scenes:
+        c = S.compact_status(st, sid, now, ctx)
+        if c:
+            mood, line_mood, nags = c["mode"], None, []
+            frm = c.get("from")
+            if c["mode"] == "compacted" and isinstance(frm, int) and ctx is not None and ctx < frm:
+                info["ctx_from"] = str(frm)
+                if char.line_table(lang).get("compacted_num"):
+                    line_mood = "compacted_num"  # 20초뿐이니 숫자 멘트를 확실히 보여준다
+            elif "ctx" in info and c["mode"] == "compacted":
+                info.pop("ctx")  # 줄어든 걸 아직 모르면 숫자 멘트는 건너뛴다
+
     # hook이 기록한 대기 상태가 있으면 그게 제일 급하다
     flag = S.get_flag(st, sid, now)
     if flag:
@@ -331,9 +344,13 @@ def render(
         try:
             from . import state as S
             st = S.load(state_path) if use_state else (demo_state or {})
-            if use_state and S.record_samples(st, {k: w.used for k, w in windows.items()}, now):
-                S.save(st, state_path)
-            return render_buddy_lines(windows, now, width, lang, resets, extract_extras(data), st, character)
+            extras = extract_extras(data)
+            if use_state:
+                dirty = S.record_samples(st, {k: w.used for k, w in windows.items()}, now)
+                dirty = S.remember_ctx(st, extras.get("session_id"), extras.get("ctx")) or dirty
+                if dirty:
+                    S.save(st, state_path)
+            return render_buddy_lines(windows, now, width, lang, resets, extras, st, character)
         except Exception:
             pass  # 버디가 실패해도 사용량 표시는 계속 나와야 한다
     if not windows:

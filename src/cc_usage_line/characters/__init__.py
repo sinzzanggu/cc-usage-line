@@ -25,7 +25,7 @@ from typing import Optional
 DEFAULT = "grandpa"
 REQUIRED_SPRITES = ("stand", "step", "poke_hi", "poke_lo")
 MOODS = ("calm", "worry", "tight", "panic", "empty", "sleep", "waiting", "idle")
-OPTIONAL_MOODS = ("fishing", "catch")  # 스프라이트가 있는 팩만
+OPTIONAL_MOODS = ("fishing", "catch", "compacting", "compacted")  # 장면이 있는 팩만
 
 
 class CharacterError(Exception):

@@ -134,6 +134,8 @@ HOOK_SPEC = (
     ("PreToolUse", None, "clear"),
     ("UserPromptSubmit", None, "prompt"),
     ("Stop", None, "stop"),
+    ("PreCompact", None, "compact_start"),
+    ("PostCompact", None, "compact_end"),
 )
 HOOK_TIMEOUT = 5
 

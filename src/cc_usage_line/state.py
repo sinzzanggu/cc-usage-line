@@ -144,6 +144,57 @@ def work_duration(data: dict, session_id: Optional[str], now: float) -> Optional
     return max(0.0, now - start)
 
 
+# ── 압축 (PreCompact / PostCompact hook) ─────────────────────────────
+COMPACT_STALE = 3 * 60   # 끝 신호를 못 받아도 이만큼 지나면 압축 장면을 끝낸다
+COMPACTED_SHOW = 20      # 압축 끝을 보여주는 시간
+
+
+def remember_ctx(data: dict, session_id: Optional[str], ctx: Optional[float]) -> bool:
+    """상태줄이 본 마지막 컨텍스트 사용률. 압축 전 값('88%가 …')을 알기 위해. 바뀌면 True."""
+    if not session_id or ctx is None:
+        return False
+    s = data.setdefault("sessions", {}).setdefault(session_id, {})
+    v = int(round(ctx))
+    if s.get("last_ctx") == v:
+        return False
+    s["last_ctx"] = v
+    return True
+
+
+def compact_start(data: dict, session_id: str, now: float) -> None:
+    s = data.setdefault("sessions", {}).setdefault(session_id, {})
+    s["compacting"] = int(now)
+    if isinstance(s.get("last_ctx"), int):
+        s["compact_from"] = s["last_ctx"]
+    s.pop("compacted", None)
+
+
+def compact_end(data: dict, session_id: str, now: float) -> None:
+    s = (data.get("sessions") or {}).get(session_id)
+    if not s or "compacting" not in s:
+        return
+    s.pop("compacting", None)
+    s["compacted"] = {"at": int(now), "from": s.pop("compact_from", None)}
+
+
+def compact_status(data: dict, session_id: Optional[str], now: float, ctx: Optional[float]) -> Optional[dict]:
+    """{'mode': 'compacting'} | {'mode': 'compacted', 'from': n|None} | None"""
+    if not session_id:
+        return None
+    s = (data.get("sessions") or {}).get(session_id) or {}
+    start = s.get("compacting")
+    if isinstance(start, (int, float)) and -5 <= now - start <= COMPACT_STALE:
+        frm = s.get("compact_from")
+        # 끝 신호를 놓쳤어도 컨텍스트가 크게 줄었으면 끝난 것으로 본다
+        if not (isinstance(frm, int) and ctx is not None and ctx < frm - 20):
+            return {"mode": "compacting"}
+        return {"mode": "compacted", "from": frm}
+    done = s.get("compacted")
+    if isinstance(done, dict) and 0 <= now - done.get("at", 0) <= COMPACTED_SHOW:
+        return {"mode": "compacted", "from": done.get("from")}
+    return None
+
+
 def read_session_id(raw: Any) -> Optional[str]:
     try:
         sid = json.loads(raw).get("session_id") if isinstance(raw, str) else raw.get("session_id")

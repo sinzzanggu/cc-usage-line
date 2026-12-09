@@ -20,6 +20,7 @@ mycat/
 ├── poke_lo.txt      아래쪽(7d) 게이지 치기 (필수)
 ├── fishing.txt      낚시하기 (선택: 있으면 낚시·어항이 켜짐)
 ├── catch.txt        잡은 걸 들어 보이기 (선택: fishing과 함께)
+├── compress_a.txt   압축 장면에서 쓰는 그림 (선택: 이름 자유, scenes에서 참조)
 └── ...              장면에서 쓰는 그림은 이름 자유 (sweat, angry, doze 등)
 ```
 
@@ -87,6 +88,7 @@ mycat/
 | `waiting` | 권한 확인을 기다리는 중 |
 | `idle` | 응답이 끝나고 가만히 있음 |
 | `fishing`, `catch` | 낚시 중, 잡은 걸 들어 보임 (선택) |
+| `compacting`, `compacted` | 컨텍스트 압축 중, 압축 끝 (선택) |
 
 ### lines: 멘트
 
@@ -100,6 +102,9 @@ mycat/
 | `rest_2h` `rest_4h` | 쉬지 않고 2시간, 4시간 이상 |
 | `fishing` | 낚시 중 |
 | `catch` `big` `rare` `junk` `miss` | 잡음 / 월척 / 보물 / 쓰레기 / 허탕 |
+| `compacting` | 압축 중 |
+| `compacted` | 압축 끝 (전후 숫자를 모를 때) |
+| `compacted_num` | 압축 끝, 전후 숫자를 알 때. 있으면 이것만 나옴 |
 
 멘트에 넣을 수 있는 값:
 
@@ -110,6 +115,7 @@ mycat/
 | `{reset}` | `42분 뒤` | 리셋까지 (`empty`) |
 | `{ctx}` | `88` | 컨텍스트 사용률 (`ctx_*`) |
 | `{catch}` | `잉어` | 잡은 것 이름 (`catch` 등) |
+| `{ctx_from}` | `88` | 압축 전 컨텍스트 사용률 (`compacted_num`, `{ctx}`가 압축 후) |
 
 값이 없는 상황에서는 그 값을 쓰는 멘트를 자동으로 건너뜁니다. 그래서 `panic`에는 `{gap}`이 없는 멘트도 하나쯤 넣어 두는 게 좋습니다.
 

@@ -40,6 +40,7 @@ SCENES = [
     ("panic", (Gauge("5h", 41, GREEN, "3h50m"), Gauge("7d", 81, RED, "Wed 09:00")), False, ("ctx_full",), 97),
     ("fishing", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
     ("catch", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
+    ("compacting", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 91),
     ("waiting", (Gauge("5h", 30, GREEN, "2h29m"), Gauge("7d", 22, GREEN, "Fri 03:01")), True, (), 35),
     ("empty", (Gauge("5h", 100, RED, "0h42m"), Gauge("7d", 63, YELLOW, "Wed 09:00")), True, ("rest_4h",), 60),
     ("sleep", (Gauge("5h", None, DIM), Gauge("7d", None, DIM)), True, (), None),

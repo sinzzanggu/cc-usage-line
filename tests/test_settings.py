@@ -151,15 +151,15 @@ def test_hooks_install_keeps_user_hooks_and_uninstall_strips_ours(tmp_path):
     p.write_text(json.dumps({"hooks": {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}}))
     install(p, flags=["--buddy"], hooks=True, exe=EXE)
     hooks = read(p)["hooks"]
-    assert set(hooks) == {"Notification", "PreToolUse", "UserPromptSubmit", "Stop"}
+    assert set(hooks) == {"Notification", "PreToolUse", "UserPromptSubmit", "Stop", "PreCompact", "PostCompact"}
     cmds = [h["command"] for gs in hooks.values() for g in gs for h in g["hooks"]]
     assert "echo mine" in cmds
-    assert sum(" hook " in c for c in cmds) == 5
+    assert sum(" hook " in c for c in cmds) == 7
     assert any(g.get("matcher") == "permission_prompt" for g in hooks["Notification"])
 
     install(p, flags=["--buddy"], hooks=True, exe=EXE)  # 두 번 해도 중복 안 됨
     cmds = [h["command"] for gs in read(p)["hooks"].values() for g in gs for h in g["hooks"]]
-    assert sum(" hook " in c for c in cmds) == 5
+    assert sum(" hook " in c for c in cmds) == 7
 
     uninstall(p)
     assert read(p)["hooks"] == {"Stop": [{"hooks": [{"type": "command", "command": "echo mine"}]}]}

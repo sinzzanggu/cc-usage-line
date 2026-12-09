@@ -111,7 +111,7 @@ def main(argv: Optional[list[str]] = None) -> int:
     p_album.add_argument("--lang", choices=("ko", "en"))
     p_demo.add_argument("--seconds", type=int, default=0, help="이 시간 뒤 자동 종료 (0 = 계속)")
     p_hook = sub.add_parser("hook", help="(Claude Code hook이 호출) 세션 상태 기록")
-    p_hook.add_argument("action", choices=("waiting", "idle", "clear", "prompt", "stop"))
+    p_hook.add_argument("action", choices=("waiting", "idle", "clear", "prompt", "stop", "compact_start", "compact_end"))
 
     args = parser.parse_args(argv)
 
@@ -175,6 +175,11 @@ def hook(action: str, raw: str) -> int:
             elif action == "stop":     # 응답 끝: 대기 해제 + 낚시 결과
                 S.clear_flags(st, sid)
                 F.finish(st, sid, now)
+                S.compact_end(st, sid, now)
+            elif action == "compact_start":
+                S.compact_start(st, sid, now)
+            elif action == "compact_end":
+                S.compact_end(st, sid, now)
             else:
                 S.set_flag(st, sid, action, now)
             S.save(st)
@@ -190,6 +195,8 @@ DEMO_SCENES = (  # (5h 사용률, 5h 창 경과 비율, 7d 사용률, ctx%, 세�
     (60, 0.30, 40, 97, 1200, None),      # 위험 + 컨텍스트 꽉 참
     (30, 0.60, 20, 35, 1200, "fishing"), # 응답 기다리는 동안 낚시
     (30, 0.60, 20, 35, 1200, "catch"),   # 잡았다!
+    (30, 0.60, 20, 91, 1200, "compacting"),  # 컨텍스트 압축 중
+    (30, 0.60, 20, 14, 1200, "compacted"),   # 압축 끝
     (30, 0.60, 20, 35, 1200, "waiting"), # 권한 허락 기다리는 중
     (30, 0.60, 20, 35, 1200, "idle"),    # 응답 끝나고 기다리는 중
     (100, 0.85, 63, 20, 1200, None),     # 소진
@@ -230,6 +237,10 @@ def demo(lang: str, seconds: int = 0, character: Optional[str] = None) -> int:
                 st = {"sessions": {"demo": {"fishing_since": now - 30}}}
             elif flag == "catch":
                 st = {"sessions": {"demo": {"last_catch": {"item": "carp", "sec": 95, "at": now}}}}
+            elif flag == "compacting":
+                st = {"sessions": {"demo": {"compacting": now, "compact_from": 91}}}
+            elif flag == "compacted":
+                st = {"sessions": {"demo": {"compacted": {"at": now, "from": 91}}}}
             else:
                 st = {"sessions": {"demo": {flag: now}}} if flag else {}
             # 오른쪽 어항용 가짜 도감 (잡은 직후 장면에선 NEW 안내가 뜬다)
