@@ -87,12 +87,28 @@ def test_render_catch_scene(tmp_path):
     assert "잉어" in out and "<°)))><" in out
 
 
-def test_panic_beats_fishing(tmp_path):
+def test_fishing_continues_in_panic_with_warning_lines(tmp_path):
+    """한도가 위험해도 낚시는 한다. 대신 경고 멘트가 낚시 멘트 사이에 끼어든다."""
     p = tmp_path / "state.json"
     p.write_text(json.dumps({"sessions": {"s1": {"fishing_since": NOW - 30}}}))
     raw = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 60, "resets_at": NOW + 2.5 * H}}})
+    tops, ponds = set(), 0
+    for dt in range(0, 40):
+        out = visible(render(raw, buddy=True, now=NOW + dt, width=80, lang="ko", state_path=p))
+        lines = out.split("\n")
+        ponds += "~" in lines[3]
+        tops.add(lines[0])
+    assert ponds == 40                                           # 연못이 계속 보인다
+    assert any("먼저" in l or "바닥" in l for l in tops), tops    # 경고 멘트
+    assert any(w in l for l in tops for w in ("찌", "입질", "기다림", "잔잔"))  # 낚시 멘트
+
+
+def test_empty_stops_fishing(tmp_path):
+    p = tmp_path / "state.json"
+    p.write_text(json.dumps({"sessions": {"s1": {"fishing_since": NOW - 30}}}))
+    raw = json.dumps({"session_id": "s1", "rate_limits": {"five_hour": {"used_percentage": 100, "resets_at": NOW + 2 * H}}})
     out = visible(render(raw, buddy=True, now=NOW, width=80, lang="ko", state_path=p))
-    assert "~" not in out.split("\n")[3]  # 연못 없음: 위험 장면
+    assert "~" not in out.split("\n")[3]
 
 
 def test_album_lines():

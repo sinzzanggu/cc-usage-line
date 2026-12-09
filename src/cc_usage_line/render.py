@@ -256,18 +256,23 @@ def render_buddy_lines(windows: dict, now: float, width: int, lang: str, resets:
         elif dur >= REST_2H:
             nags.append("rest_2h")
 
-    # 낚시: 프롬프트를 보내고 응답을 기다리는 동안. 위험·소진 상황은 낚시보다 급하다
+    # 낚시: 프롬프트를 보내고 응답을 기다리는 동안. 한도가 위험해도 낚시는 한다 —
+    # 대신 경고 멘트(위험/아슬아슬)를 낚시 멘트 사이에 끼워 넣는다. 소진(100%)이면 낚시 접음
     sid = extras_in.get("session_id")
-    if mood not in ("panic", "empty") and "fishing" in char.sprites:
+    if mood != "empty" and "fishing" in char.sprites:
         from . import fishing as F
         f = F.status(st, sid, now)
-        if f and f["mode"] == "fishing":
-            mood, line_mood = "fishing", None
-        elif f and f["mode"] == "catch":
-            item = f.get("item")
-            mood, line_mood = "catch", F.line_kind(item)
-            if item:
-                info["catch"], info["catch_id"] = F.name(item, lang), item
+        if f:
+            urgent = line_mood or mood if mood in ("panic", "worry") else None
+            if f["mode"] == "fishing":
+                mood, line_mood = "fishing", None
+            else:
+                item = f.get("item")
+                mood, line_mood = "catch", F.line_kind(item)
+                if item:
+                    info["catch"], info["catch_id"] = F.name(item, lang), item
+            if urgent:
+                nags.insert(0, urgent)  # 경고가 잔소리 맨 앞에: 낚시 멘트와 번갈아 나온다
 
     # hook이 기록한 대기 상태가 있으면 그게 제일 급하다
     flag = S.get_flag(st, sid, now)
