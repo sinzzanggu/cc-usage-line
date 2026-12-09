@@ -59,3 +59,24 @@ def test_hook_prompt_then_stop_fishes(tmp_path, monkeypatch):
     st = S.load()
     assert "fishing_since" not in st["sessions"]["s1"]
     assert st["sessions"]["s1"]["last_catch"]["sec"] >= 100
+
+
+def test_dump_writes_input_and_still_renders(tmp_path, monkeypatch, capsys):
+    import io
+    import json as _json
+    from cc_usage_line.cli import main
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(tmp_path))
+    raw = '{"rate_limits": {"five_hour": {"used_percentage": 30}}, "extra": {"x": 1}}'
+    monkeypatch.setattr("sys.stdin", io.StringIO(raw))
+    assert main(["--dump", "--no-color"]) == 0
+    assert "5h 30%" in capsys.readouterr().out
+    saved = _json.loads((tmp_path / "cc-usage-line-input.json").read_text(encoding="utf-8"))
+    assert saved["extra"] == {"x": 1}
+
+
+def test_dump_is_kept_by_install(tmp_path):
+    import json as _json
+    from cc_usage_line.settings import install
+    p = tmp_path / "settings.json"
+    install(p, flags=["--buddy", "--dump"], exe="/x/cc-usage-line")
+    assert "--dump" in _json.loads(p.read_text())["statusLine"]["command"]

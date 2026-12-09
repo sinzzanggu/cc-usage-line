@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -20,6 +21,8 @@ def add_display_flags(p: argparse.ArgumentParser) -> None:
     p.add_argument("--buddy", action="store_true", help="게이지를 지팡이로 톡톡 치며 한마디하는 도트 할아버지 (4줄, 트루컬러)")
     p.add_argument("--lang", choices=("ko", "en"), help="버디 멘트 언어 (기본: LANG 환경변수로 자동)")
     p.add_argument("--character", metavar="NAME", help="버디 캐릭터 (기본: grandpa). `cc-usage-line characters` 로 목록")
+    p.add_argument("--dump", action="store_true",
+                   help="Claude Code가 넘겨준 입력을 ~/.claude/cc-usage-line-input.json 에 저장 (디버깅용)")
 
 
 def display_flags(args: argparse.Namespace) -> list[str]:
@@ -31,7 +34,25 @@ def display_flags(args: argparse.Namespace) -> list[str]:
         flags += ["--lang", args.lang]
     if args.character:
         flags += ["--character", args.character]
+    if args.dump:
+        flags += ["--dump"]
     return flags
+
+
+def dump_input(raw: str) -> None:
+    """상태줄 입력을 그대로 파일에 남긴다. 로컬에만 쓰고, 실패해도 상태줄은 계속 그린다."""
+    from .state import state_path
+    p = state_path().with_name("cc-usage-line-input.json")
+    try:
+        try:
+            pretty = json.dumps(json.loads(raw), indent=2, ensure_ascii=False)
+        except ValueError:
+            pretty = raw
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(pretty, encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass
 
 
 def detect_lang() -> str:
@@ -143,6 +164,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         return 0
 
     raw = sys.stdin.read()
+    if args.dump:
+        dump_input(raw)
     ours = render(
         raw, use_color=not args.no_color, resets=args.resets, pace=args.pace,
         buddy=args.buddy, width=term_width(), lang=args.lang or detect_lang(),
